@@ -1,0 +1,8 @@
+torch
+torchvision
+minio
+fastapi
+uvicorn[standard]
+Pillow
+pytest
+python-multipart
