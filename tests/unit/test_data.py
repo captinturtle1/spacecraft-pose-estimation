@@ -7,7 +7,7 @@ import pytest
 import sys
 
 # Add the project root to the Python path to allow imports from src
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 from src.data_processing import SpacecraftPoseDataset
 from src import config
