@@ -8,7 +8,7 @@ variables:
 
 build_image:
   stage: build
-  image: python:3.9-slim
+  image: docker:20.10.16
   services:
     - name: docker:20.10.16-dind
       alias: docker
@@ -16,18 +16,16 @@ build_image:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
   before_script:
-    - pip install awscli
-    - echo "Logging in to AWS ECR..."
+    - apk add --no-cache python3 py3-pip
+    - pip3 install awscli
     - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY
-    - echo "Login Succeeded"
   script:
+    - export IMAGE_TAG="$ECR_REGISTRY/$ECR_REPOSITORY:$CI_COMMIT_SHA"
     - docker build -t $IMAGE_TAG .
     - docker push $IMAGE_TAG
 
 unit_tests:
   stage: test
-  # This job now uses the image we just built and pushed to ECR
-  # GitLab CI will automatically pull it from your private ECR registry
   image: $IMAGE_TAG
   script:
     - ./entrypoint.sh unit_test
@@ -36,11 +34,9 @@ trigger_kubeflow_pipeline:
   stage: deploy_to_kubeflow
   image: google/cloud-sdk:latest
   script:
-    - pip install kfp==1.8 # Or a newer version
+    - pip install kfp==1.8
     - python kubeflow-pipeline.py
-    # Authenticate to Kubeflow
     - echo "Submitting pipeline to Kubeflow..."
-    # The image_tag parameter must now be the full ECR path
     - kfp run create --experiment-name "Pose Estimation CI/CD" \
                      --run-name "Run-$CI_COMMIT_SHORT_SHA" \
                      --pipeline-package-file ml_pipeline.yaml \
