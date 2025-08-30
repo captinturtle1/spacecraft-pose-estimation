@@ -1,4 +1,3 @@
-# tests/test_data.py
 import os
 import json
 import torch
@@ -6,13 +5,10 @@ from PIL import Image
 import pytest
 import sys
 
-# Add the project root to the Python path to allow imports from src
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 from src.data_processing import SpacecraftPoseDataset
 from src import config
-
-# --- Unit Test for the Dataset ---
 
 
 @pytest.fixture
@@ -26,11 +22,9 @@ def dummy_data(tmp_path):
     image_dir.mkdir()
     label_dir.mkdir()
 
-    # Create a dummy image file
     img_path = image_dir / "test_img.jpg"
     Image.new("RGB", (640, 480)).save(img_path)
 
-    # Create a dummy label file
     label_path = label_dir / "test_img.json"
     label_content = {
         "quaternion_w_xyz": [1.0, 0.0, 0.0, 0.0],
@@ -53,13 +47,10 @@ def test_spacecraft_pose_dataset(dummy_data):
 
     assert len(dataset) == 1
 
-    # Retrieve the first (and only) item
     image_tensor, pose_tensor = dataset[0]
 
-    # Check that the output shapes are correct
     assert image_tensor.shape == (3, config.IMAGE_HEIGHT, config.IMAGE_WIDTH)
     assert pose_tensor.shape == (config.MODEL_OUTPUT_SIZE,)
 
-    # Check that the output types are correct
     assert isinstance(image_tensor, torch.Tensor)
     assert isinstance(pose_tensor, torch.Tensor)

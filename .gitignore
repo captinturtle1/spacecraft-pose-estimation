@@ -2,10 +2,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# C extensions
 *.so
 
-# Distribution / packaging
 .Python
 build/
 develop-eggs/
@@ -24,14 +22,11 @@ wheels/
 *.egg
 MANIFEST
 
-# PyInstaller
 *.spec
 
-# Installer logs
 pip-log.txt
 pip-delete-this-directory.txt
 
-# Unit test / coverage reports
 htmlcov/
 .tox/
 .nox/
@@ -44,17 +39,14 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
-# Environments
 .env
 .venv
 env/
 venv/
 ENV/
 
-# Data and Model Outputs
 data/*
 outputs/
 
-# IDE settings
 .vscode/
 .idea/
