@@ -1,5 +1,6 @@
 from typing import NamedTuple
 from kfp import dsl, compiler
+from kfp.kubernetes import V1EnvVar, V1SecretKeySelector
 
 
 @dsl.component(base_image="python:3.8")
@@ -55,8 +56,23 @@ def pose_estimation_pipeline(image_name: str, model_name: str = "pose_mobilenetv
     )
 
     for task in [train_task, eval_task]:
-        task.set_pod_label("add-minio-secret", "true")
-        task.set_env_variable(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
+        task.container.add_env_variable(
+            V1EnvVar(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
+        ).add_env_variable(
+            V1EnvVar(
+                name="AWS_ACCESS_KEY_ID",
+                value_from=V1SecretKeySelector(
+                    name="minio-credentials", key="MINIO_ACCESS_KEY"
+                ),
+            )
+        ).add_env_variable(
+            V1EnvVar(
+                name="AWS_SECRET_ACCESS_KEY",
+                value_from=V1SecretKeySelector(
+                    name="minio-credentials", key="MINIO_SECRET_KEY"
+                ),
+            )
+        )
 
 
 if __name__ == "__main__":
