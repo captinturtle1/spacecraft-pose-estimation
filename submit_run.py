@@ -8,10 +8,6 @@ logging.basicConfig(
 
 
 def submit_kubeflow_run():
-    """
-    Submits a compiled Kubeflow pipeline using the KFP SDK client.
-    Reads all configuration from environment variables.
-    """
     try:
         host = os.environ["KUBEFLOW_ENDPOINT"]
         token = os.environ["KUBEFLOW_BEARER_TOKEN"]
@@ -27,7 +23,9 @@ def submit_kubeflow_run():
         client = kfp.Client(host=host, existing_token=token)
 
         logging.info("KFP client initialized successfully.")
-        logging.info(f"Attempting to create a run in experiment: '{experiment_name}'")
+        logging.info(
+            f"Attempting to create a run in experiment: '{experiment_name}' in namespace '{namespace}'"
+        )
 
         arguments = {"image_name": image_tag, "model_name": model_name}
 
@@ -42,7 +40,7 @@ def submit_kubeflow_run():
         logging.info("---")
         logging.info("SUCCESS: Pipeline run submitted.")
         logging.info(f"  Run ID: {run_info.run_id}")
-        logging.info(f"  View the run at: {host}/#/runs/details/{run_info.run_id}")
+        logging.info(f"  Internal Run Link: {host}/#/runs/details/{run_info.run_id}")
         logging.info("---")
 
     except Exception as e:
