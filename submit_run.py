@@ -1,8 +1,8 @@
 import os
 import kfp
 import logging
+from kfp.auth import ExistingTokenCredentials
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
@@ -24,7 +24,8 @@ def submit_kubeflow_run():
 
         logging.info(f"Attempting to connect to Kubeflow at host: {host}")
 
-        client = kfp.Client(host=host, bearer_token=token)
+        credentials = ExistingTokenCredentials(token=token)
+        client = kfp.Client(host=host, credentials=credentials)
 
         logging.info("KFP client initialized successfully.")
         logging.info(f"Attempting to create a run in experiment: '{experiment_name}'")
@@ -41,7 +42,7 @@ def submit_kubeflow_run():
         logging.info("---")
         logging.info("SUCCESS: Pipeline run submitted.")
         logging.info(f"  Run ID: {run_info.run_id}")
-        logging.info(f"  View the run at: {host}/#/runs/details/{run_info.run_id}")
+        logging.info(f"  Internal Run Link: {host}/#/runs/details/{run_info.run_id}")
         logging.info("---")
 
     except Exception as e:
