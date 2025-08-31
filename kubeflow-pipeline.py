@@ -61,7 +61,7 @@ def pose_estimation_pipeline(image_name: str, model_name: str = "pose_mobilenetv
         use_secret_as_env(
             task=task,
             secret_name="minio-credentials",
-            secret_key_to_env_map={
+            env_var_map={
                 "AWS_ACCESS_KEY_ID": "MINIO_ACCESS_KEY",
                 "AWS_SECRET_ACCESS_KEY": "MINIO_SECRET_KEY",
             },
