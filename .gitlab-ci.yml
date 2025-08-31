@@ -59,7 +59,7 @@ trigger_kubeflow_pipeline:
 
   script:
     - python kubeflow-pipeline.py
-    - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME
+    - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME --region $AWS_REGION
     - export KUBEFLOW_BEARER_TOKEN=$(kubectl create token gitlab-runner-sa --namespace kubeflow-user-example-com --duration=1h --audience pipelines.kubeflow.org)
     
     - export KUBEFLOW_ENDPOINT="http://ml-pipeline.kubeflow.svc.cluster.local:8888"
