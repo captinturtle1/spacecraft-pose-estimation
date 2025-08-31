@@ -56,4 +56,9 @@ trigger_kubeflow_pipeline:
 
     - export KFP_BEARER_TOKEN=$KUBEFLOW_BEARER_TOKEN
 
-    - kfp run create --host $KUBEFLOW_ENDPOINT --experiment-name "Pose Estimation CI/CD" --run-name "Run-$CI_COMMIT_SHORT_SHA" --pipeline-package-file pose_estimation_pipeline.yaml --parameter image_name="$IMAGE_TAG" --parameter model_name="pose_mobilenetv2.pth"
+    - kfp --host $KUBEFLOW_ENDPOINT run create 
+      --experiment-name "Pose Estimation CI/CD" 
+      --run-name "Run-$CI_COMMIT_SHORT_SHA" 
+      --pipeline-package-file pose_estimation_pipeline.yaml 
+      --parameter image_name="$IMAGE_TAG" 
+      --parameter model_name="pose_mobilenetv2.pth
