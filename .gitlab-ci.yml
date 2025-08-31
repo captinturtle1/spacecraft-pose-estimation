@@ -50,10 +50,13 @@ trigger_kubeflow_pipeline:
   stage: deploy_to_kubeflow
   image: python:3.8
   script:
-    - pip install kfp==1.8 "urllib3<2.0"
+    - pip install kfp==2.8.0
     - python kubeflow-pipeline.py
+    - echo "Submitting pipeline to Kubeflow..."
     - | 
-      kfp run create --experiment-name "Pose Estimation CI/CD" \
+      kfp --endpoint $KUBEFLOW_ENDPOINT --bearer-token $KUBEFLOW_BEARER_TOKEN \
+        run create \
+        --experiment-name "Pose Estimation CI/CD" \
         --run-name "Run-$CI_COMMIT_SHORT_SHA" \
         --pipeline-package-file pose_estimation_pipeline.yaml \
         --parameter image_name="$IMAGE_TAG" \
