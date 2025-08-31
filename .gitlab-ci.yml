@@ -62,7 +62,7 @@ trigger_kubeflow_pipeline:
     - python kubeflow-pipeline.py
     
     - echo "Configuring kubectl for EKS..."
-    - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME
+    - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME --region $AWS_REGION
     
     - echo "Generating Kubeflow Pipelines-scoped EKS token..."
     - export KUBEFLOW_BEARER_TOKEN=$(kubectl create token gitlab-runner-sa --namespace kubeflow-user-example-com --duration=1h --audience pipelines.kubeflow.org)
