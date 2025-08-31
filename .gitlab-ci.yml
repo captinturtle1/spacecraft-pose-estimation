@@ -4,6 +4,7 @@ stages:
   - deploy_to_kubeflow
 
 variables:
+  EKS_CLUSTER_NAME: mlops-cluster
   ECR_DOMAIN: "132481025057.dkr.ecr.$AWS_REGION.amazonaws.com"
   ECR_REPO: "spacecraft-pose-estimation"
   # IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID"
