@@ -8,7 +8,7 @@ variables:
   ECR_REPO: "spacecraft-pose-estimation"
   IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID"
 
-.aws_setup: &aws_setup
+.aws_setup:
   script:
     - apk add --no-cache python3 py3-pip
     - pip3 install awscli
@@ -35,7 +35,7 @@ unit_tests:
   stage: test
   image: docker:20.10.16
   script:
-    - *aws_setup
+    - !reference [.aws_setup, script]
     # - docker pull $IMAGE_TAG
     - docker pull 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:8
     - docker run $IMAGE_TAG unit_test
