@@ -48,7 +48,7 @@ variables:
 
 trigger_kubeflow_pipeline:
   stage: deploy_to_kubeflow
-  image: python:3.8
+  image: python:3.9-slim
   script:
     - pip install kfp==2.8.0
     - python kubeflow-pipeline.py
