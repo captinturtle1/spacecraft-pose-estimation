@@ -1,6 +1,6 @@
 from typing import NamedTuple
 from kfp import dsl, compiler
-from kfp.kubernetes import V1EnvVar, V1SecretKeySelector
+from kubernetes.client.models import V1EnvVar, V1SecretKeySelector
 
 
 @dsl.component(base_image="python:3.8")

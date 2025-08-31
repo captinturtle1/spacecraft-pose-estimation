@@ -51,6 +51,7 @@ trigger_kubeflow_pipeline:
   image: python:3.9-slim
   script:
     - pip install kfp[kubernetes]==2.8.0
+    
     - python kubeflow-pipeline.py
     - echo "Submitting pipeline to Kubeflow..."
     - | 
