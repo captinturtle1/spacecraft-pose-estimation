@@ -1,8 +1,9 @@
 from typing import NamedTuple
 from kfp import dsl, compiler
+from kfp.kubernetes import use_secret_as_env
 
 
-@dsl.component
+@dsl.component(base_image="python:3.9")
 def train_model_component(
     image_name: str,
     model_name: str,
@@ -20,7 +21,7 @@ def train_model_component(
     )
 
 
-@dsl.component
+@dsl.component(base_image="python:3.9")
 def evaluate_model_component(
     image_name: str, model_name: str, model_directory: dsl.Input[dsl.Artifact]
 ):
@@ -56,17 +57,14 @@ def pose_estimation_pipeline(image_name: str, model_name: str = "pose_mobilenetv
 
     for task in [train_task, eval_task]:
         task.set_env_variable(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
-        task.set_env_variable(
-            name="AWS_ACCESS_KEY_ID",
-            value=dsl.SecretKeySelector(
-                name="minio-credentials", key="MINIO_ACCESS_KEY"
-            ),
-        )
-        task.set_env_variable(
-            name="AWS_SECRET_ACCESS_KEY",
-            value=dsl.SecretKeySelector(
-                name="minio-credentials", key="MINIO_SECRET_KEY"
-            ),
+
+        use_secret_as_env(
+            task=task,
+            secret_name="minio-credentials",
+            secret_key_to_env_map={
+                "AWS_ACCESS_KEY_ID": "MINIO_ACCESS_KEY",
+                "AWS_SECRET_ACCESS_KEY": "MINIO_SECRET_KEY",
+            },
         )
 
 
