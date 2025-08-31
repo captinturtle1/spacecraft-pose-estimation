@@ -51,12 +51,14 @@ trigger_kubeflow_pipeline:
   image: python:3.9-slim
   script:
     - pip install kfp[kubernetes]==2.8.0
-    
     - python kubeflow-pipeline.py
     - echo "Submitting pipeline to Kubeflow..."
-    - | 
-      kfp --endpoint $KUBEFLOW_ENDPOINT --bearer-token $KUBEFLOW_BEARER_TOKEN \
-        run create \
+
+    - export KFP_HOST=$KUBEFLOW_ENDPOINT
+    - export KFP_BEARER_TOKEN=$KUBEFLOW_BEARER_TOKEN
+
+    - |
+      kfp run create \
         --experiment-name "Pose Estimation CI/CD" \
         --run-name "Run-$CI_COMMIT_SHORT_SHA" \
         --pipeline-package-file pose_estimation_pipeline.yaml \
