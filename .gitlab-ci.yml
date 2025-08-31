@@ -17,19 +17,19 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
-# build_image:
-#   stage: build
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_setup, script]
-#     - docker build -t $IMAGE_TAG .
-#     - docker push $IMAGE_TAG
+build_image:
+  stage: build
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - !reference [.aws_setup, script]
+    - docker build -t $IMAGE_TAG .
+    - docker push $IMAGE_TAG
 
 unit_tests:
   stage: test
@@ -42,10 +42,8 @@ unit_tests:
     DOCKER_TLS_CERTDIR: ""
   script:
     - !reference [.aws_setup, script]
-    # - docker pull $IMAGE_TAG
-    - docker pull 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:8
-    # - docker run $IMAGE_TAG unit_test
-    - docker run 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:8 unit_test
+    - docker pull $IMAGE_TAG
+    - docker run $IMAGE_TAG unit_test
 
 trigger_kubeflow_pipeline:
   stage: deploy_to_kubeflow
