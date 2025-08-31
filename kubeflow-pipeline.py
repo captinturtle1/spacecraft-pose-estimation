@@ -1,9 +1,8 @@
 from typing import NamedTuple
 from kfp import dsl, compiler
-from kubernetes.client.models import V1EnvVar, V1SecretKeySelector
 
 
-@dsl.component(base_image="python:3.8")
+@dsl.component
 def train_model_component(
     image_name: str,
     model_name: str,
@@ -21,7 +20,7 @@ def train_model_component(
     )
 
 
-@dsl.component(base_image="python:3.8")
+@dsl.component
 def evaluate_model_component(
     image_name: str, model_name: str, model_directory: dsl.Input[dsl.Artifact]
 ):
@@ -56,22 +55,18 @@ def pose_estimation_pipeline(image_name: str, model_name: str = "pose_mobilenetv
     )
 
     for task in [train_task, eval_task]:
-        task.container.add_env_variable(
-            V1EnvVar(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
-        ).add_env_variable(
-            V1EnvVar(
-                name="AWS_ACCESS_KEY_ID",
-                value_from=V1SecretKeySelector(
-                    name="minio-credentials", key="MINIO_ACCESS_KEY"
-                ),
-            )
-        ).add_env_variable(
-            V1EnvVar(
-                name="AWS_SECRET_ACCESS_KEY",
-                value_from=V1SecretKeySelector(
-                    name="minio-credentials", key="MINIO_SECRET_KEY"
-                ),
-            )
+        task.set_env_variable(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
+        task.set_env_variable(
+            name="AWS_ACCESS_KEY_ID",
+            value=dsl.SecretKeySelector(
+                name="minio-credentials", key="MINIO_ACCESS_KEY"
+            ),
+        )
+        task.set_env_variable(
+            name="AWS_SECRET_ACCESS_KEY",
+            value=dsl.SecretKeySelector(
+                name="minio-credentials", key="MINIO_SECRET_KEY"
+            ),
         )
 
 
