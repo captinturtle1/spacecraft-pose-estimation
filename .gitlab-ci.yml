@@ -61,4 +61,4 @@ trigger_kubeflow_pipeline:
       --run-name "Run-$CI_COMMIT_SHORT_SHA" 
       --pipeline-package-file pose_estimation_pipeline.yaml 
       --parameter image_name="$IMAGE_TAG" 
-      --parameter model_name="pose_mobilenetv2.pth
+      --parameter model_name="pose_mobilenetv2.pth"
