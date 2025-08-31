@@ -51,21 +51,27 @@ trigger_kubeflow_pipeline:
   tags:
     - k8s-runner
   image: python:3.9-slim
-  script:
-    - apk add --no-cache kubectl
+  before_script:
+    - apt-get update
+    - apt-get install -y kubectl jq
     - pip install kfp[kubernetes]==2.8.0 awscli
+
+  script:
+    - echo "Compiling Kubeflow pipeline..."
     - python kubeflow-pipeline.py
+    
+    - echo "Configuring kubectl for EKS..."
     - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME
+    
+    - echo "Generating Kubeflow Pipelines-scoped EKS token..."
     - export KUBEFLOW_BEARER_TOKEN=$(kubectl create token gitlab-runner-sa --namespace kubeflow-user-example-com --duration=1h --audience pipelines.kubeflow.org)
     
+    - echo "Submitting pipeline to Kubeflow via Python script..."
     - export KUBEFLOW_ENDPOINT="http://ml-pipeline.kubeflow.svc.cluster.local:8888"
     - export PIPELINE_FILE="pose_estimation_pipeline.yaml"
     - export EXPERIMENT_NAME="Pose Estimation CI/CD"
     - export RUN_NAME="Run-$CI_COMMIT_SHORT_SHA"
     - export MODEL_NAME="pose_mobilenetv2.pth"
-
     - export KUBEFLOW_NAMESPACE="kubeflow-user-example-com"
 
     - python submit_run.py
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
