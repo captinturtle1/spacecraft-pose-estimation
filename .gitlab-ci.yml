@@ -50,14 +50,11 @@ trigger_kubeflow_pipeline:
   stage: deploy_to_kubeflow
   image: python:3.8
   script:
-    - pip install kfp==1.8
+    - pip install kfp==1.8 "urllib3<2.0"
     - python kubeflow-pipeline.py
-    - echo "Submitting pipeline to Kubeflow..."
     - | 
-      kfp run create --experiment-name "Pose Estimation CI/CD" 
-        --run-name "Run-$CI_COMMIT_SHORT_SHA"
-        --pipeline-package-file ml_pipeline.yaml
-        image_name=$IMAGE_TAG
-        model_name="pacecraft-pose-estimation"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+      kfp run create --experiment-name "Pose Estimation CI/CD" \
+        --run-name "Run-$CI_COMMIT_SHORT_SHA" \
+        --pipeline-package-file pose_estimation_pipeline.yaml \
+        --parameter image_name="$IMAGE_TAG" \
+        --parameter model_name="pose_mobilenetv2.pth"
