@@ -5,14 +5,13 @@ ENV PYTHONPATH=/app
 
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
-
-COPY entrypoint.sh .
-RUN chmod +x entrypoint.sh
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY ./src ./src
 COPY ./tests ./tests
+COPY entrypoint.sh .
+
+RUN chmod +x entrypoint.sh
 
 EXPOSE 8000
 
