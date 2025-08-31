@@ -5,8 +5,8 @@ stages:
 
 variables:
   ECR_DOMAIN: "132481025057.dkr.ecr.$AWS_REGION.amazonaws.com"
-  ECR_REPO: "pacecraft-pose-estimation/docker"
-  IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO/$CI_PROJECT_NAME:$CI_PIPELINE_IID"
+  ECR_REPO: "spacecraft-pose-estimation"
+  IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID"
 
 build_image:
   stage: build
