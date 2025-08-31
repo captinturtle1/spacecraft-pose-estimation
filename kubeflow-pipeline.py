@@ -1,6 +1,43 @@
-import kfp
+from typing import NamedTuple
 from kfp.v2 import dsl
 from kfp.v2.compiler import Compiler
+
+
+@dsl.component(base_image="python:3.8")
+def train_model_component(
+    image_name: str,
+    model_name: str,
+) -> NamedTuple("Outputs", [("model_directory", dsl.Artifact)]):
+    """A component that runs the training script in the specified container."""
+    return dsl.ContainerSpec(
+        image=image_name,
+        command=["./entrypoint.sh"],
+        args=[
+            "train",
+            "--output-path",
+            dsl.outputPath("model_directory"),
+            "--model-name",
+            model_name,
+        ],
+    )
+
+
+@dsl.component(base_image="python:3.8")
+def evaluate_model_component(
+    image_name: str, model_name: str, model_directory: dsl.Input[dsl.Artifact]
+):
+    """A component that runs the evaluation script in the specified container."""
+    return dsl.ContainerSpec(
+        image=image_name,
+        command=["./entrypoint.sh"],
+        args=[
+            "eval",
+            "--model-path",
+            dsl.inputPath("model_directory"),
+            "--model-name",
+            model_name,
+        ],
+    )
 
 
 @dsl.pipeline(
@@ -13,67 +50,32 @@ def pose_estimation_pipeline(image_name: str, model_name: str = "pose_mobilenetv
         "ad56f6f523f5745d7b511c7c61b8f5d3-827679477.us-west-2.elb.amazonaws.com:9000"
     )
 
-    train_task = dsl.ContainerOp(
-        name="train-model",
-        image=image_name,
-        command=["./entrypoint.sh"],
-        arguments=[
-            "train",
-            "--output-path",
-            dsl.OutputPath("model_directory"),
-            "--model-name",
-            model_name,
-        ],
-    )
-    train_task.container.add_env_variable(
-        kfp.dsl.V1EnvVar(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
-    ).add_env_variable(
-        kfp.dsl.V1EnvVar(
-            name="AWS_ACCESS_KEY_ID",
-            value_from=kfp.dsl.V1SecretKeySelector(
-                name=minio_secret, key="MINIO_ACCESS_KEY"
-            ),
-        )
-    ).add_env_variable(
-        kfp.dsl.V1EnvVar(
-            name="AWS_SECRET_ACCESS_KEY",
-            value_from=kfp.dsl.V1SecretKeySelector(
-                name=minio_secret, key="MINIO_SECRET_KEY"
-            ),
-        )
+    train_task = train_model_component(image_name=image_name, model_name=model_name)
+
+    eval_task = evaluate_model_component(
+        image_name=image_name,
+        model_name=model_name,
+        model_directory=train_task.outputs["model_directory"],
     )
 
-    eval_task = dsl.ContainerOp(
-        name="evaluate-model",
-        image=image_name,
-        command=["./entrypoint.sh"],
-        arguments=[
-            "eval",
-            "--model-path",
-            dsl.InputPath("model_directory"),
-            "--model-name",
-            model_name,
-        ],
-    )
-    eval_task.container.add_env_variable(
-        kfp.dsl.V1EnvVar(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
-    ).add_env_variable(
-        kfp.dsl.V1EnvVar(
-            name="AWS_ACCESS_KEY_ID",
-            value_from=kfp.dsl.V1SecretKeySelector(
-                name=minio_secret, key="MINIO_ACCESS_KEY"
-            ),
+    for task in [train_task, eval_task]:
+        task.container.add_env_variable(
+            dsl.V1EnvVar(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
+        ).add_env_variable(
+            dsl.V1EnvVar(
+                name="AWS_ACCESS_KEY_ID",
+                value_from=dsl.V1SecretKeySelector(
+                    name=minio_secret, key="MINIO_ACCESS_KEY"
+                ),
+            )
+        ).add_env_variable(
+            dsl.V1EnvVar(
+                name="AWS_SECRET_ACCESS_KEY",
+                value_from=dsl.V1SecretKeySelector(
+                    name=minio_secret, key="MINIO_SECRET_KEY"
+                ),
+            )
         )
-    ).add_env_variable(
-        kfp.dsl.V1EnvVar(
-            name="AWS_SECRET_ACCESS_KEY",
-            value_from=kfp.dsl.V1SecretKeySelector(
-                name=minio_secret, key="MINIO_SECRET_KEY"
-            ),
-        )
-    )
-
-    eval_task.after(train_task)
 
 
 if __name__ == "__main__":
