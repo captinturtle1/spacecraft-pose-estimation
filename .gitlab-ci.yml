@@ -53,8 +53,7 @@ trigger_kubeflow_pipeline:
     - k8s-runner
   image: python:3.9-slim
   before_script:
-    # We no longer need kubectl or awscli in this job
-    - pip install kfp==2.8.0
+    - pip install kfp[kubernetes]==2.8.0
 
   script:
     - python kubeflow-pipeline.py
