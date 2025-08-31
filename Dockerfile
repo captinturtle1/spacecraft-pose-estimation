@@ -12,7 +12,6 @@ COPY entrypoint.sh .
 RUN chmod +x entrypoint.sh
 
 COPY ./src ./src
-COPY ./outputs ./outputs
 COPY ./tests ./tests
 
 EXPOSE 8000
