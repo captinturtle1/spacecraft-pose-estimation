@@ -27,13 +27,13 @@ variables:
 #     DOCKER_HOST: tcp://docker:2375
 #     DOCKER_TLS_CERTDIR: ""
 #   script:
-#     - *aws_setup
+#     - !reference [.aws_setup, script]
 #     - docker build -t $IMAGE_TAG .
 #     - docker push $IMAGE_TAG
 
 unit_tests:
   stage: test
-  image: docker:20.10.16
+  image: docker:dind
   script:
     - !reference [.aws_setup, script]
     # - docker pull $IMAGE_TAG
