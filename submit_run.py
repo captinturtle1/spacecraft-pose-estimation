@@ -20,6 +20,7 @@ def submit_kubeflow_run():
         run_name = os.environ["RUN_NAME"]
         image_tag = os.environ["IMAGE_TAG"]
         model_name = os.environ["MODEL_NAME"]
+        namespace = os.environ["KUBEFLOW_NAMESPACE"]
 
         logging.info(f"Attempting to connect to Kubeflow at host: {host}")
 
@@ -35,6 +36,7 @@ def submit_kubeflow_run():
             arguments=arguments,
             run_name=run_name,
             experiment_name=experiment_name,
+            namespace=namespace,
         )
 
         logging.info("---")
