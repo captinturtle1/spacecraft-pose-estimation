@@ -54,11 +54,20 @@ trigger_kubeflow_pipeline:
     - python kubeflow-pipeline.py
     - echo "Submitting pipeline to Kubeflow..."
 
-    - export KFP_BEARER_TOKEN=$KUBEFLOW_BEARER_TOKEN
+    - mkdir -p ~/.config/kfp
 
-    - kfp --endpoint $KUBEFLOW_ENDPOINT run create 
-      --experiment-name "Pose Estimation CI/CD" 
-      --run-name "Run-$CI_COMMIT_SHORT_SHA" 
-      --pipeline-package-file pose_estimation_pipeline.yaml 
-      --parameter image_name="$IMAGE_TAG" 
-      --parameter model_name="pose_mobilenetv2.pth"
+    - |
+      echo "{
+        \"host\": \"$KUBEFLOW_ENDPOINT\",
+        \"auth\": {
+          \"bearer_token\": \"$KUBEFLOW_BEARER_TOKEN\"
+        }
+      }" > ~/.config/kfp/config.json
+    
+    - |
+      kfp run create \
+        --experiment-name "Pose Estimation CI/CD" \
+        --run-name "Run-$CI_COMMIT_SHORT_SHA" \
+        --pipeline-package-file pose_estimation_pipeline.yaml \
+        --parameter image_name="$IMAGE_TAG" \
+        --parameter model_name="pose_mobilenetv2.pth"
