@@ -33,7 +33,13 @@ variables:
 
 unit_tests:
   stage: test
-  image: docker:dind
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
   script:
     - !reference [.aws_setup, script]
     # - docker pull $IMAGE_TAG
