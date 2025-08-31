@@ -55,7 +55,7 @@ def pose_estimation_pipeline(image_name: str, model_name: str = "pose_mobilenetv
     )
 
     for task in [train_task, eval_task]:
-        task.add_pod_label("add-minio-secret", "true")
+        task.set_pod_label("add-minio-secret", "true")
         task.set_env_variable(name="MINIO_ENDPOINT_URL", value=minio_endpoint)
 
 
