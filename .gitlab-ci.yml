@@ -48,14 +48,17 @@ variables:
 
 trigger_kubeflow_pipeline:
   stage: deploy_to_kubeflow
-  image: python:3.9-slim
   tags:
     - k8s-runner
+  image: python:3.9-slim
   script:
     - pip install kfp[kubernetes]==2.8.0
     - python kubeflow-pipeline.py
+    - echo "Submitting pipeline to Kubeflow via Python script..."
 
-    - export KFP_BEARER_TOKEN=$KUBEFLOW_BEARER_TOKEN
+    - export PIPELINE_FILE="pose_estimation_pipeline.yaml"
+    - export EXPERIMENT_NAME="Pose Estimation CI/CD"
+    - export RUN_NAME="Run-$CI_COMMIT_SHORT_SHA"
+    - export MODEL_NAME="pose_mobilenetv2.pth"
 
-    - PIPELINE_PARAMS="{\"image_name\":\"$IMAGE_TAG\",\"model_name\":\"pose_mobilenetv2.pth\"}"
-    - kfp --endpoint "http://ml-pipeline.kubeflow.svc.cluster.local:8888" run create --experiment-name "Pose Estimation CI/CD" --run-name "Run-$CI_COMMIT_SHORT_SHA" --package-file pose_estimation_pipeline.yaml --pipeline-parameters "$PIPELINE_PARAMS"
+    - python submit_run.py
