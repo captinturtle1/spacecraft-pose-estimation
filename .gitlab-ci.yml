@@ -57,4 +57,5 @@ trigger_kubeflow_pipeline:
 
     - export KFP_BEARER_TOKEN=$KUBEFLOW_BEARER_TOKEN
 
-    - kfp --endpoint "http://ml-pipeline.kubeflow.svc.cluster.local:8888" run create --experiment-name "Pose Estimation CI/CD" --run-name "Run-$CI_COMMIT_SHORT_SHA" --package-file pose_estimation_pipeline.yaml --parameter image_name="$IMAGE_TAG" --parameter model_name="pose_mobilenetv2.pth"
+    - PIPELINE_PARAMS="{\"image_name\":\"$IMAGE_TAG\",\"model_name\":\"pose_mobilenetv2.pth\"}"
+    - kfp --endpoint "http://ml-pipeline.kubeflow.svc.cluster.local:8888" run create --experiment-name "Pose Estimation CI/CD" --run-name "Run-$CI_COMMIT_SHORT_SHA" --package-file pose_estimation_pipeline.yaml --pipeline-parameters "$PIPELINE_PARAMS"
