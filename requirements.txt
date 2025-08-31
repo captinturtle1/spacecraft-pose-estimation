@@ -7,3 +7,5 @@ Pillow
 pytest
 python-multipart
 httpx
+mlflow
+boto3

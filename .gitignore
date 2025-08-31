@@ -50,5 +50,3 @@ outputs/
 
 .vscode/
 .idea/
-
-pose_estimation_pipeline.yaml
