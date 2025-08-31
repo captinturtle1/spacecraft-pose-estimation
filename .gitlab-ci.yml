@@ -44,7 +44,8 @@ unit_tests:
     - !reference [.aws_setup, script]
     # - docker pull $IMAGE_TAG
     - docker pull 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:8
-    - docker run $IMAGE_TAG unit_test
+    # - docker run $IMAGE_TAG unit_test
+    - docker run 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:8 unit_test
 
 trigger_kubeflow_pipeline:
   stage: deploy_to_kubeflow
