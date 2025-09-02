@@ -76,7 +76,7 @@ deploy_qa:
     IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:52 #temp hardcoded
   before_script:
     - set -euo pipefail
-    - apk add --no-cache aws-cli curl jq
+    - apk add --no-cache aws-cli curl jq gettext
     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
     - chmod +x /usr/local/bin/kubectl
     - aws --version
