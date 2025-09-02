@@ -4,6 +4,9 @@ from pathlib import Path
 import torch
 import mlflow, mlflow.pytorch
 from mlflow.tracking import MlflowClient
+import pkgutil, sys
+from mlflow.models import ModelSignature
+from src.mlflow_utils import set_basic_tags, log_model_signature_and_example
 
 from src import config
 from src.model import KeypointMobileNetV2
@@ -39,9 +42,13 @@ mlflow_data = {}
 
 client = MlflowClient()
 with mlflow.start_run(run_name="register-existing-pth") as run:
+    set_basic_tags()
     run_id = run.info.run_id
     exp_id = run.info.experiment_id
     print("Run UI:", f"{TRACKING_URI}/#/experiments/{exp_id}/runs/{run_id}")
+
+    example = torch.randn(1, 3, config.IMAGE_HEIGHT, config.IMAGE_WIDTH)
+    signature = log_model_signature_and_example(model, example)
 
     mlflow.log_param("model_arch", "KeypointMobileNetV2")
     mlflow.log_param("image_size", f"{config.IMAGE_WIDTH}x{config.IMAGE_HEIGHT}")
@@ -55,8 +62,22 @@ with mlflow.start_run(run_name="register-existing-pth") as run:
         mlflow.pytorch.save_model(
             pytorch_model=model,
             path=local_model_dir,
+            signature=signature,
+            input_example=example.cpu().numpy(),
+            pip_requirements=[
+                f"torch=={torch.__version__}",
+                "numpy==2.*",
+                "mlflow==3.*",
+            ],
+            extra_pip_requirements=None,
         )
         mlflow.log_artifacts(local_model_dir, artifact_path="model")
+
+    reqs = os.path.join("outputs", "mlflow", "requirements.txt")
+    os.makedirs(os.path.dirname(reqs), exist_ok=True)
+    with open(reqs, "w") as f:
+        f.write(f"torch=={torch.__version__}\nmlflow\nnumpy\npillow\ntorchvision\n")
+    mlflow.log_artifact(reqs, artifact_path="env")
 
     artifact_uri = mlflow.get_artifact_uri(
         artifact_path=f"checkpoints/{config.MODEL_NAME}"

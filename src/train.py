@@ -2,12 +2,18 @@ import os
 import torch
 import torch.optim as optim
 import torch.nn as nn
-from torch.utils.data import DataLoader, random_split
 import logging
 import math
 import time
 import argparse
+import csv
+import random
+import numpy as np
+import mlflow
+import matplotlib.pyplot as plt
 
+from torch.utils.data import DataLoader, random_split
+from src.mlflow_utils import set_basic_tags, log_model_signature_and_example
 from src import config
 from src.data_processing import sync_data_from_minio, SpacecraftPoseDataset
 from src.model import KeypointMobileNetV2
@@ -29,6 +35,13 @@ parser.add_argument(
     default=config.MODEL_NAME,
     help="Filename for the saved model.",
 )
+
+
+def set_seeds(seed=1337):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
 
 
 def collate_fn(batch):
@@ -65,6 +78,8 @@ def train_model(output_path, model_name):
     val_size = len(dataset) - train_size
     train_dataset, val_dataset = random_split(dataset, [train_size, val_size])
 
+    mlflow.log_metrics({"num_train": len(train_dataset), "num_val": len(val_dataset)})
+
     train_loader = DataLoader(
         train_dataset, batch_size=config.BATCH_SIZE, shuffle=True, collate_fn=collate_fn
     )
@@ -78,11 +93,30 @@ def train_model(output_path, model_name):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     logging.info(f"Using device: {device}")
 
+    set_seeds(1337)
+    mlflow.set_experiment(config.MODEL_NAME_REG)  # group runs under one experiment
+    with mlflow.start_run(run_name="train") as run:
+        set_basic_tags()
+        # hyperparams / config
+        mlflow.log_params(
+            {
+                "image_size": f"{config.IMAGE_WIDTH}x{config.IMAGE_HEIGHT}",
+                "output_size": config.MODEL_OUTPUT_SIZE,
+                "batch_size": config.BATCH_SIZE,
+                "lr": config.LEARNING_RATE,
+                "epochs": config.EPOCHS,
+                "subset_fraction": config.DATA_SUBSET_FRACTION,
+                "pretrained_backbone": True,
+                "backbone": "MobileNetV2",
+            }
+        )
+
     model = KeypointMobileNetV2().to(device)
     criterion = nn.MSELoss()
     optimizer = optim.Adam(model.parameters(), lr=config.LEARNING_RATE)
 
     logging.info("Starting model training...")
+    rows = [("epoch", "train_loss", "val_loss", "epoch_seconds")]
     for epoch in range(config.EPOCHS):
         epoch_start_time = time.time()
         model.train()
@@ -118,14 +152,49 @@ def train_model(output_path, model_name):
         avg_val_loss = val_loss / len(val_loader) if len(val_loader) > 0 else 0.0
         epoch_time = time.time() - epoch_start_time
 
+        mlflow.log_metrics(
+            {
+                "train_loss": avg_train_loss,
+                "val_loss": avg_val_loss,
+                "epoch_seconds": epoch_time,
+            },
+            step=epoch + 1,
+        )
+        rows.append((epoch + 1, avg_train_loss, avg_val_loss, epoch_time))
+
         logging.info(
             f"Epoch [{epoch+1}/{config.EPOCHS}] | Train Loss: {avg_train_loss:.4f} | Val Loss: {avg_val_loss:.4f} | Duration: {epoch_time:.2f}s"
         )
+
+    os.makedirs("outputs/metrics", exist_ok=True)
+    lc_path = os.path.join("outputs/metrics", "learning_curve.csv")
+    with open(lc_path, "w", newline="") as f:
+        csv.writer(f).writerows(rows)
+    mlflow.log_artifact(lc_path, artifact_path="metrics")
 
     os.makedirs(output_path, exist_ok=True)
     model_save_path = os.path.join(output_path, model_name)
     torch.save(model.state_dict(), model_save_path)
     logging.info(f"Training complete. Model saved to {model_save_path}")
+
+    try:
+        epochs = [r[0] for r in rows[1:]]
+        tr = [r[1] for r in rows[1:]]
+        va = [r[2] for r in rows[1:]]
+        plt.figure()
+        plt.plot(epochs, tr, label="train")
+        plt.plot(epochs, va, label="val")
+        plt.legend()
+        plt.xlabel("epoch")
+        plt.ylabel("loss")
+        from src.mlflow_utils import log_plot_as_png
+
+        log_plot_as_png(plt.gcf(), "learning_curve")
+    except Exception as _:
+        pass
+
+    example = torch.randn(1, 3, config.IMAGE_HEIGHT, config.IMAGE_WIDTH, device=device)
+    signature = log_model_signature_and_example(model, example)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,9 @@ variables:
   ECR_DOMAIN: "132481025057.dkr.ecr.$AWS_REGION.amazonaws.com"
   ECR_REPO: "spacecraft-pose-estimation"
   IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID"
+  CI_COMMIT_SHA: "$CI_COMMIT_SHA"
+  CI_COMMIT_REF_NAME: "$CI_COMMIT_REF_NAME"
+  CI_PIPELINE_ID: "$CI_PIPELINE_ID"
 
 .aws_ecr_setup:
   script:
@@ -50,7 +53,7 @@ unit_tests:
 
 train_model:
   stage: train
-  needs: [build_image]
+  needs: [unit_tests]
   image: docker:20.10.16
   services:
     - name: docker:20.10.16-dind
@@ -61,7 +64,7 @@ train_model:
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
-    - docker run $IMAGE_TAG train
+    - docker run -v "$CI_PROJECT_DIR:/app" $IMAGE_TAG train
   artifacts:
     paths:
       - outputs/mlflow/mlflow_data.json
