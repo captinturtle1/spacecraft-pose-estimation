@@ -1,4 +1,6 @@
 import os, tempfile, time
+import json
+from pathlib import Path
 import torch
 import mlflow, mlflow.pytorch
 from mlflow.tracking import MlflowClient
@@ -6,17 +8,15 @@ from mlflow.tracking import MlflowClient
 from src import config
 from src.model import KeypointMobileNetV2
 
-TRACKING_URI = (
-    "http://a5763c7a553e04dceba2cf87be224907-302231980.us-west-2.elb.amazonaws.com:5000"
-)
+TRACKING_URI = config.MLFLOW_TRACKING_URI
 S3_ENDPOINT = f"{'https' if config.MINIO_USE_SSL else 'http'}://{config.MINIO_ENDPOINT}"
-MODEL_NAME_REG = "spacecraft-pose-estimation"
+MODEL_NAME_REG = config.MODEL_NAME_REG
 
 os.environ["MLFLOW_TRACKING_URI"] = TRACKING_URI
 os.environ["MLFLOW_S3_ENDPOINT_URL"] = S3_ENDPOINT
 os.environ["AWS_ACCESS_KEY_ID"] = config.MINIO_ACCESS_KEY
 os.environ["AWS_SECRET_ACCESS_KEY"] = config.MINIO_SECRET_KEY
-os.environ["AWS_DEFAULT_REGION"] = "us-east-1"
+os.environ["AWS_DEFAULT_REGION"] = config.MINIO_DEFAULT_REGION
 os.environ["AWS_S3_ADDRESSING_STYLE"] = "path"
 os.environ["AWS_EC2_METADATA_DISABLED"] = "true"
 
@@ -34,6 +34,8 @@ model = KeypointMobileNetV2().to(device)
 state = torch.load(weights_path, map_location=device)
 model.load_state_dict(state)
 model.eval()
+
+mlflow_data = {}
 
 client = MlflowClient()
 with mlflow.start_run(run_name="register-existing-pth") as run:
@@ -55,6 +57,19 @@ with mlflow.start_run(run_name="register-existing-pth") as run:
             path=local_model_dir,
         )
         mlflow.log_artifacts(local_model_dir, artifact_path="model")
+
+    artifact_uri = mlflow.get_artifact_uri(
+        artifact_path=f"checkpoints/{config.MODEL_NAME}"
+    )
+    print(f"Artifact uri: {artifact_uri}")
+
+    mlflow_data = {"artifact_uri": artifact_uri}
+
+project_root = Path.cwd()
+output_file = project_root / "outputs" / "mlflow" / "mlflow_data.json"
+output_file.parent.mkdir(parents=True, exist_ok=True)
+with open(output_file, "w") as f:
+    json.dump(mlflow_data, f, indent=4)
 
 res = mlflow.register_model(model_uri=f"runs:/{run_id}/model", name=MODEL_NAME_REG)
 version = res.version
