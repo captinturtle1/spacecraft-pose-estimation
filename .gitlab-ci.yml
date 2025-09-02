@@ -9,8 +9,6 @@ variables:
   ECR_DOMAIN: 132481025057.dkr.ecr.$AWS_REGION.amazonaws.com
   ECR_REPO: spacecraft-pose-estimation
   IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
-  DOCKER_HOST: tcp://docker:2375
-  DOCKER_TLS_CERTDIR: ""
 
 .aws_ecr_setup:
   script:
@@ -34,6 +32,23 @@ docker_smoke:
   script:
     - echo "DOCKER_HOST=$DOCKER_HOST"
     - getent hosts docker || true
+    - for i in $(seq 1 30); do docker version && break || { echo "waiting for daemon..."; sleep 2; }; done
+    - docker info
+
+docker_smoke_tls:
+  stage: build
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_CERT_PATH: "/certs/client"
+    DOCKER_TLS_VERIFY: "1"
+  script:
+    - echo "DOCKER_HOST=$DOCKER_HOST"
+    - ls -R /certs || true
     - for i in $(seq 1 30); do docker version && break || { echo "waiting for daemon..."; sleep 2; }; done
     - docker info
 
