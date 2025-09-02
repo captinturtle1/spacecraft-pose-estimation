@@ -74,7 +74,7 @@ variables:
 
 deploy_qa:
   stage: deploy
-  needs: [train_model]
+  # needs: [train_model]
   extends: .deploy_common
   variables:
     NAMESPACE: kserve-test
@@ -96,7 +96,7 @@ deploy_qa:
 
 deploy_prod:
   stage: deploy
-  needs: [train_model]
+  # needs: [train_model]
   extends: .deploy_common
   when: manual
   variables:
