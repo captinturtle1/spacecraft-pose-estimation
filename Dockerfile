@@ -1,14 +1,21 @@
-FROM python:3.9-slim
+FROM python:3.9-slim as builder
 
 WORKDIR /app
-ENV PYTHONPATH=/app
 
 COPY requirements.txt .
 
-RUN pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+
+FROM python:3.9-slim
+
+WORKDIR /app
+
+ENV PYTHONPATH=/app
+
+COPY --from=builder /usr/local/lib/python3.9/site-packages /usr/local/lib/python3.9/site-packages
 
 COPY ./src ./src
-COPY ./tests ./tests
 COPY entrypoint.sh .
 
 RUN chmod +x entrypoint.sh
