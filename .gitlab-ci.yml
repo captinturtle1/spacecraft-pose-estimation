@@ -62,9 +62,15 @@ train_model:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
     - docker run $IMAGE_TAG train
+  artifacts:
+    paths:
+      - outputs/mlflow/mlflow_data.json
 
 .deploy_common:
   stage: deploy
+  needs:
+    - job: train_model
+      artifacts: true
   image: alpine:3.20
   before_script:
     - set -euo pipefail
@@ -72,12 +78,12 @@ train_model:
     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
     - chmod +x /usr/local/bin/kubectl
     
-    - aws --version
     - aws sts get-caller-identity
 
     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
     - export KUBECONFIG=$PWD/kubeconfig
   script:
+    - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
     - mkdir -p kserve/out
     - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-$ROUTE_NAME.yaml
     - envsubst < kserve/httproute.tmpl.yaml > kserve/out/httproute-$ROUTE_NAME.yaml
@@ -90,7 +96,6 @@ deploy_qa:
   extends: .deploy_common
   variables:
     NAMESPACE: kserve-test
-    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth #TODO: add logic to get current pipeline model
     PATH_PREFIX: qa
     ROUTE_NAME: qa
 
@@ -100,6 +105,5 @@ deploy_prod:
   when: manual
   variables:
     NAMESPACE: kserve-prod
-    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth #TODO: add logic to get current pipeline model
     PATH_PREFIX: prod
     ROUTE_NAME: prod
