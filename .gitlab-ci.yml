@@ -80,6 +80,16 @@ deploy_qa:
     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
     - chmod +x /usr/local/bin/kubectl
 
+    - PRINCIPAL_ARN="$(aws sts get-caller-identity --query Arn --output text)"
+    - echo "Granting EKS access to $PRINCIPAL_ARN"
+
+    - aws eks create-access-entry --cluster-name "$EKS_CLUSTER_NAME" --principal-arn "$PRINCIPAL_ARN" --username spacemod-ci --kubernetes-groups system:masters 2>/dev/null || echo "access-entry already exists (ok)"
+
+    - aws eks associate-access-policy --cluster-name "$EKS_CLUSTER_NAME" --principal-arn "$PRINCIPAL_ARN" --policy-arn arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdmin --access-scope type=cluster 2>/dev/null || echo "access-policy already exists (ok)"
+    - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
+    - export KUBECONFIG=$PWD/kubeconfig
+    - kubectl get ns
+
     - test -n "${AWS_ACCESS_KEY_ID:-}" && test -n "${AWS_SECRET_ACCESS_KEY:-}" || { echo "❌ Missing AWS creds"; exit 1; }
     - aws --version
     - aws sts get-caller-identity
