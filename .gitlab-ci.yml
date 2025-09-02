@@ -6,13 +6,9 @@ stages:
 
 variables:
   EKS_CLUSTER_NAME: mlops-cluster
-  ECR_DOMAIN: "132481025057.dkr.ecr.$AWS_REGION.amazonaws.com"
-  ECR_REPO: "spacecraft-pose-estimation"
-  # IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID"
-  IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:71
-  CI_COMMIT_SHA: "$CI_COMMIT_SHA"
-  CI_COMMIT_REF_NAME: "$CI_COMMIT_REF_NAME"
-  CI_PIPELINE_ID: "$CI_PIPELINE_ID"
+  ECR_DOMAIN: 132481025057.dkr.ecr.$AWS_REGION.amazonaws.com
+  ECR_REPO: spacecraft-pose-estimation
+  IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
 
 .aws_ecr_setup:
   script:
@@ -23,34 +19,34 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
-# build_image:
-#   stage: build
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_ecr_setup, script]
-#     - docker build -t $IMAGE_TAG .
-#     - docker push $IMAGE_TAG
+build_image:
+  stage: build
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - !reference [.aws_ecr_setup, script]
+    - docker build -t $IMAGE_TAG .
+    - docker push $IMAGE_TAG
 
-# unit_tests:
-#   stage: test
-#   needs: [build_image]
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_ecr_setup, script]
-#     - docker pull $IMAGE_TAG
-#     - docker run $IMAGE_TAG unit_test
+unit_tests:
+  stage: test
+  needs: [build_image]
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - !reference [.aws_ecr_setup, script]
+    - docker pull $IMAGE_TAG
+    - docker run --rm $IMAGE_TAG unit_test
 
 train_model:
   stage: train
@@ -65,7 +61,8 @@ train_model:
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
-    - docker run -v "$CI_PROJECT_DIR/outputs:/app/outputs" $IMAGE_TAG train
+    - mkdir -p outputs
+    - docker run --rm -v "$CI_PROJECT_DIR/outputs:/app/outputs" $IMAGE_TAG train
   artifacts:
     paths:
       - outputs/mlflow/mlflow_data.json
@@ -81,20 +78,23 @@ train_model:
     - apk add --no-cache curl jq gettext aws-cli ca-certificates
     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
     - chmod +x /usr/local/bin/kubectl
-    
     - aws sts get-caller-identity
-
-    - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
+    - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME --region $AWS_REGION --kubeconfig ./kubeconfig
     - export KUBECONFIG=$PWD/kubeconfig
   script:
     - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
+    - export MODEL_S3_URI
+
     - mkdir -p kserve/out
-    - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-$ROUTE_NAME.yaml
-    - envsubst < kserve/httproute.tmpl.yaml > kserve/out/httproute-$ROUTE_NAME.yaml
-    - kubectl apply -n "$NAMESPACE" -f kserve/out/isvc-$ROUTE_NAME.yaml
-    - kubectl apply -n "$NAMESPACE" -f kserve/out/httproute-$ROUTE_NAME.yaml
-    - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
-    - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
+
+    - envsubst '$MODEL_S3_URI $PATH_PREFIX $ROUTE_NAME' < kserve/isvc.tmpl.yaml > kserve/out/isvc-$ROUTE_NAME.yaml
+    - envsubst '$PATH_PREFIX $ROUTE_NAME' < kserve/httproute.tmpl.yaml > kserve/out/httproute-$ROUTE_NAME.yaml
+
+    - kubectl apply -n $NAMESPACE -f kserve/out/isvc-$ROUTE_NAME.yaml
+    - kubectl apply -n $NAMESPACE -f kserve/out/httproute-$ROUTE_NAME.yaml
+
+    - kubectl -n $NAMESPACE delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
+    - kubectl -n $NAMESPACE rollout status deploy/posemod-predictor --timeout=180s
 
 deploy_qa:
   extends: .deploy_common
@@ -102,7 +102,6 @@ deploy_qa:
     NAMESPACE: kserve-test
     PATH_PREFIX: qa
     ROUTE_NAME: qa
-
 
 deploy_prod:
   extends: .deploy_common

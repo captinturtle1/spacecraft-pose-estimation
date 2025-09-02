@@ -5,10 +5,7 @@ case "$1" in
   train)
     echo "Running Training Script..."
     shift
-    python src/train.py "$@"
-
-    echo "Training complete. Running MLflow logic..."
-    exec python src/mlflow_upload.py
+    exec python src/train.py "$@"
     ;;
 
   predict)

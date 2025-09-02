@@ -9,4 +9,3 @@ python-multipart
 httpx
 mlflow
 boto3
-matplotlib

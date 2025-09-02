@@ -3,9 +3,9 @@ import json
 from minio import Minio
 from minio.error import InvalidResponseError
 from PIL import Image
-import torch
 from torch.utils.data import Dataset
 from torchvision import transforms
+import torch
 import logging
 import urllib3
 import ssl
@@ -101,22 +101,6 @@ def sync_data_from_minio():
 
     logging.info(f"Found {len(image_paths)} images and {len(label_paths)} labels.")
 
-    try:
-        os.makedirs("outputs/data", exist_ok=True)
-        with open("outputs/data/local_manifest.json", "w") as f:
-            json.dump(
-                {
-                    "bucket": config.BUCKET_NAME,
-                    "prefix": config.BRONZE_LAYER_PATH,
-                    "num_images": len(image_paths),
-                    "num_labels": len(label_paths),
-                },
-                f,
-                indent=2,
-            )
-    except Exception:
-        pass
-
     if len(image_paths) != len(label_paths) or len(image_paths) == 0:
         logging.warning("Mismatch in number of images and labels or no data found.")
 
@@ -133,17 +117,6 @@ class SpacecraftPoseDataset(Dataset):
         self.image_paths = image_paths
         self.label_paths = label_paths
         self.transform = transform
-
-        try:
-            mlflow.set_tags(
-                {
-                    "transform.resize": f"{config.IMAGE_HEIGHT}x{config.IMAGE_WIDTH}",
-                    "transform.normalize.mean": "[0.485,0.456,0.406]",
-                    "transform.normalize.std": "[0.229,0.224,0.225]",
-                }
-            )
-        except Exception:
-            pass
 
         if self.transform is None:
             self.transform = transforms.Compose(
