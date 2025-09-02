@@ -9,8 +9,6 @@ variables:
   ECR_DOMAIN: 132481025057.dkr.ecr.$AWS_REGION.amazonaws.com
   ECR_REPO: spacecraft-pose-estimation
   IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
-  DOCKER_DRIVER: overlay2
-  DOCKER_TLS_CERTDIR: ""
 
 .aws_ecr_setup:
   script:
@@ -21,36 +19,34 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
-.dind_job_template: &dind_job_template
-  image: docker:20.10.24-dind-alpine
-  services:
-    - name: docker:20.10.24-dind-alpine
-      alias: docker
-  before_script:
-    - |
-      echo "Waiting for Docker daemon..."
-      timeout=30
-      while ! docker info >/dev/null 2>&1; do
-        if [ $timeout -eq 0 ]; then
-          echo "Timed out waiting for Docker daemon."
-          exit 1
-        fi
-        sleep 1
-        timeout=$((timeout-1))
-      done
-
 build_image:
   stage: build
-  <<: *dind_job_template
+  image: docker:23.0.6
+  services:
+    - name: docker:23.0.6-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_DRIVER: overlay2
+  before_script:
+    - sleep 300
+    - docker info
   script:
     - !reference [.aws_ecr_setup, script]
+    - echo "DOCKER_HOST=$DOCKER_HOST"
+    - getent hosts docker || true
     - docker build -t $IMAGE_TAG .
     - docker push $IMAGE_TAG
 
 unit_tests:
   stage: test
   needs: [build_image]
-  <<: *dind_job_template
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
@@ -59,7 +55,11 @@ unit_tests:
 train_model:
   stage: train
   needs: [unit_tests]
-  <<: *dind_job_template
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
