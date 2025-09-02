@@ -16,6 +16,7 @@ ENV PYTHONPATH=/app
 COPY --from=builder /usr/local/lib/python3.9/site-packages /usr/local/lib/python3.9/site-packages
 
 COPY ./src ./src
+COPY ./tests/unit ./tests/unit 
 COPY entrypoint.sh .
 
 RUN chmod +x entrypoint.sh
