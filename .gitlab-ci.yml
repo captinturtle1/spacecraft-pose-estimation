@@ -88,6 +88,8 @@ deploy_qa:
     - aws eks associate-access-policy --cluster-name "$EKS_CLUSTER_NAME" --principal-arn "$PRINCIPAL_ARN" --policy-arn arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdmin --access-scope type=cluster 2>/dev/null || echo "access-policy already exists (ok)"
     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
     - export KUBECONFIG=$PWD/kubeconfig
+    - aws eks list-access-entries --cluster-name "$EKS_CLUSTER_NAME" --output table
+    - aws eks describe-access-entry --cluster-name "$EKS_CLUSTER_NAME" --principal-arn "$PRINCIPAL_ARN" --output json
     - kubectl get ns
 
     - test -n "${AWS_ACCESS_KEY_ID:-}" && test -n "${AWS_SECRET_ACCESS_KEY:-}" || { echo "❌ Missing AWS creds"; exit 1; }
