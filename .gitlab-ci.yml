@@ -97,7 +97,7 @@ deploy_prod:
   image: alpine:3.20
   when: manual
   variables:
-    NAMESPACE: kserve-test
+    NAMESPACE: kserve-prod
     MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth
     PATH_PREFIX: prod
     ROUTE_NAME: prod
