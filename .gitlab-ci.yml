@@ -30,20 +30,7 @@ build_image:
     DOCKER_TLS_CERTDIR: ""
     DOCKER_DRIVER: overlay2
   before_script:
-    - |
-      echo "Waiting for Docker daemon to start..."
-      timeout=30
-      while ! docker info >/dev/null 2>&1; do
-        if [ $timeout -eq 0 ]; then
-          echo "Timed out waiting for Docker daemon."
-          # For debugging, let's see if the service is running at all
-          ps aux
-          exit 1
-        fi
-        sleep 1
-        timeout=$((timeout-1))
-      done
-      echo "Docker daemon is ready."
+    - sleep 300
     - docker info
   script:
     - !reference [.aws_ecr_setup, script]
