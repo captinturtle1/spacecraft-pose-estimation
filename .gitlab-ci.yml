@@ -22,15 +22,15 @@ variables:
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
 .dind_job_template: &dind_job_template
-  image: docker:23.0.6-alpine
+  image: docker:23.0.6-dind-alpine
   services:
-    - name: docker:23.0.6-dind
+    - name: docker:23.0.6-dind-alpine
       alias: docker
   before_script:
     - |
       echo "Waiting for Docker daemon..."
       timeout=30
-      while ! docker info >/dev/null 2&>1; do
+      while ! docker info >/dev/null 2>&1; do
         if [ $timeout -eq 0 ]; then
           echo "Timed out waiting for Docker daemon."
           exit 1
