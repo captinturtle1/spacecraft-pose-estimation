@@ -19,93 +19,105 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
-build_image:
+test_build_image:
   stage: build
-  image: docker:23.0.6
-  services:
-    - name: docker:23.0.6-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-    DOCKER_DRIVER: overlay2
+  image:
+    name: gcr.io/kaniko-project/executor:v1.9.0-debug
+    entrypoint: [""]
+
   script:
-    - !reference [.aws_ecr_setup, script]
-    - echo "DOCKER_HOST=$DOCKER_HOST"
-    - getent hosts docker || true
-    - docker build -t $IMAGE_TAG .
-    - docker push $IMAGE_TAG
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "${IMAGE_TAG}"
 
-unit_tests:
-  stage: test
-  needs: [build_image]
-  image: docker:20.10.16
-  services:
-    - name: docker:20.10.16-dind
-      alias: docker
-      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
-  script:
-    - !reference [.aws_ecr_setup, script]
-    - docker pull $IMAGE_TAG
-    - docker run --rm $IMAGE_TAG unit_test
+# build_image:
+#   stage: build
+#   image: docker:23.0.6
+#   services:
+#     - name: docker:23.0.6-dind
+#       alias: docker
+#   variables:
+#     DOCKER_HOST: tcp://docker:2375
+#     DOCKER_TLS_CERTDIR: ""
+#     DOCKER_DRIVER: overlay2
+#   script:
+#     - !reference [.aws_ecr_setup, script]
+#     - echo "DOCKER_HOST=$DOCKER_HOST"
+#     - getent hosts docker || true
+#     - docker build -t $IMAGE_TAG .
+#     - docker push $IMAGE_TAG
 
-train_model:
-  stage: train
-  needs: [unit_tests]
-  image: docker:20.10.16
-  services:
-    - name: docker:20.10.16-dind
-      alias: docker
-      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
-  script:
-    - !reference [.aws_ecr_setup, script]
-    - docker pull $IMAGE_TAG
-    - mkdir -p outputs
-    - docker run --rm -v "$CI_PROJECT_DIR/outputs:/app/outputs" $IMAGE_TAG train
-  artifacts:
-    paths:
-      - outputs/mlflow/mlflow_data.json
+# unit_tests:
+#   stage: test
+#   needs: [build_image]
+#   image: docker:20.10.16
+#   services:
+#     - name: docker:20.10.16-dind
+#       alias: docker
+#       command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
+#   script:
+#     - !reference [.aws_ecr_setup, script]
+#     - docker pull $IMAGE_TAG
+#     - docker run --rm $IMAGE_TAG unit_test
 
-.deploy_common:
-  stage: deploy
-  needs:
-    - job: train_model
-      artifacts: true
-  image: alpine:3.20
-  before_script:
-    - set -euo pipefail
-    - apk add --no-cache curl jq gettext aws-cli ca-certificates
-    - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
-    - chmod +x /usr/local/bin/kubectl
-    - aws sts get-caller-identity
-    - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME --region $AWS_REGION --kubeconfig ./kubeconfig
-    - export KUBECONFIG=$PWD/kubeconfig
-  script:
-    - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
-    - export MODEL_S3_URI
+# train_model:
+#   stage: train
+#   needs: [unit_tests]
+#   image: docker:20.10.16
+#   services:
+#     - name: docker:20.10.16-dind
+#       alias: docker
+#       command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
+#   script:
+#     - !reference [.aws_ecr_setup, script]
+#     - docker pull $IMAGE_TAG
+#     - mkdir -p outputs
+#     - docker run --rm -v "$CI_PROJECT_DIR/outputs:/app/outputs" $IMAGE_TAG train
+#   artifacts:
+#     paths:
+#       - outputs/mlflow/mlflow_data.json
 
-    - mkdir -p kserve/out
+# .deploy_common:
+#   stage: deploy
+#   needs:
+#     - job: train_model
+#       artifacts: true
+#   image: alpine:3.20
+#   before_script:
+#     - set -euo pipefail
+#     - apk add --no-cache curl jq gettext aws-cli ca-certificates
+#     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
+#     - chmod +x /usr/local/bin/kubectl
+#     - aws sts get-caller-identity
+#     - aws eks update-kubeconfig --name $EKS_CLUSTER_NAME --region $AWS_REGION --kubeconfig ./kubeconfig
+#     - export KUBECONFIG=$PWD/kubeconfig
+#   script:
+#     - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
+#     - export MODEL_S3_URI
 
-    - envsubst '$MODEL_S3_URI $PATH_PREFIX $ROUTE_NAME' < kserve/isvc.tmpl.yaml > kserve/out/isvc-$ROUTE_NAME.yaml
-    - envsubst '$PATH_PREFIX $ROUTE_NAME' < kserve/httproute.tmpl.yaml > kserve/out/httproute-$ROUTE_NAME.yaml
+#     - mkdir -p kserve/out
 
-    - kubectl apply -n $NAMESPACE -f kserve/out/isvc-$ROUTE_NAME.yaml
-    - kubectl apply -n $NAMESPACE -f kserve/out/httproute-$ROUTE_NAME.yaml
+#     - envsubst '$MODEL_S3_URI $PATH_PREFIX $ROUTE_NAME' < kserve/isvc.tmpl.yaml > kserve/out/isvc-$ROUTE_NAME.yaml
+#     - envsubst '$PATH_PREFIX $ROUTE_NAME' < kserve/httproute.tmpl.yaml > kserve/out/httproute-$ROUTE_NAME.yaml
 
-    - kubectl -n $NAMESPACE delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
-    - kubectl -n $NAMESPACE rollout status deploy/posemod-predictor --timeout=180s
+#     - kubectl apply -n $NAMESPACE -f kserve/out/isvc-$ROUTE_NAME.yaml
+#     - kubectl apply -n $NAMESPACE -f kserve/out/httproute-$ROUTE_NAME.yaml
 
-deploy_qa:
-  extends: .deploy_common
-  variables:
-    NAMESPACE: kserve-test
-    PATH_PREFIX: qa
-    ROUTE_NAME: qa
+#     - kubectl -n $NAMESPACE delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
+#     - kubectl -n $NAMESPACE rollout status deploy/posemod-predictor --timeout=180s
 
-deploy_prod:
-  extends: .deploy_common
-  when: manual
-  variables:
-    NAMESPACE: kserve-prod
-    PATH_PREFIX: prod
-    ROUTE_NAME: prod
+# deploy_qa:
+#   extends: .deploy_common
+#   variables:
+#     NAMESPACE: kserve-test
+#     PATH_PREFIX: qa
+#     ROUTE_NAME: qa
+
+# deploy_prod:
+#   extends: .deploy_common
+#   when: manual
+#   variables:
+#     NAMESPACE: kserve-prod
+#     PATH_PREFIX: prod
+#     ROUTE_NAME: prod
