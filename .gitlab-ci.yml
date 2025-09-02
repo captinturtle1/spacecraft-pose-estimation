@@ -22,6 +22,10 @@ variables:
 build_image:
   stage: build
   image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker build -t $IMAGE_TAG .
@@ -34,9 +38,7 @@ unit_tests:
   services:
     - name: docker:20.10.16-dind
       alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
+      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
@@ -49,9 +51,7 @@ train_model:
   services:
     - name: docker:20.10.16-dind
       alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
+      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
