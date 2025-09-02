@@ -10,7 +10,7 @@ variables:
   ECR_REPO: "spacecraft-pose-estimation"
   IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID"
 
-.aws_setup:
+.aws_ecr_setup:
   script:
     - apk add --no-cache python3 py3-pip
     - pip3 install awscli
@@ -19,59 +19,53 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
-# build_image:
-#   stage: build
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_setup, script]
-#     - docker build -t $IMAGE_TAG .
-#     - docker push $IMAGE_TAG
+build_image:
+  stage: build
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - !reference [.aws_ecr_setup, script]
+    - docker build -t $IMAGE_TAG .
+    - docker push $IMAGE_TAG
 
-# unit_tests:
-#   stage: test
-#   needs: [build_image]
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_setup, script]
-#     - docker pull $IMAGE_TAG
-#     - docker run $IMAGE_TAG unit_test
+unit_tests:
+  stage: test
+  needs: [build_image]
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - !reference [.aws_ecr_setup, script]
+    - docker pull $IMAGE_TAG
+    - docker run $IMAGE_TAG unit_test
 
-# train_model:
-#   stage: train
-#   needs: [build_image]
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_setup, script]
-#     - docker pull $IMAGE_TAG
-#     - docker run $IMAGE_TAG train
+train_model:
+  stage: train
+  needs: [build_image]
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - !reference [.aws_ecr_setup, script]
+    - docker pull $IMAGE_TAG
+    - docker run $IMAGE_TAG train
 
-deploy_qa:
+.deploy_common:
   stage: deploy
   image: alpine:3.20
-  variables:
-    NAMESPACE: kserve-test
-    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth
-    PATH_PREFIX: qa
-    ROUTE_NAME: qa
-    IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:66
   before_script:
     - set -euo pipefail
     - apk add --no-cache curl jq gettext aws-cli ca-certificates
@@ -85,39 +79,27 @@ deploy_qa:
     - export KUBECONFIG=$PWD/kubeconfig
   script:
     - mkdir -p kserve/out
-    - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-qa.yaml
-    - envsubst < kserve/httproute.tmpl.yaml > kserve/out/httproute-qa.yaml
-    - kubectl apply -n "$NAMESPACE" -f kserve/out/isvc-qa.yaml
-    - kubectl apply -n "$NAMESPACE" -f kserve/out/httproute-qa.yaml
+    - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-$ROUTE_NAME.yaml
+    - envsubst < kserve/httproute.tmpl.yaml > kserve/out/httproute-$ROUTE_NAME.yaml
+    - kubectl apply -n "$NAMESPACE" -f kserve/out/isvc-$ROUTE_NAME.yaml
+    - kubectl apply -n "$NAMESPACE" -f kserve/out/httproute-$ROUTE_NAME.yaml
     - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
     - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
 
+deploy_qa:
+  extends: .deploy_common
+  variables:
+    NAMESPACE: kserve-test
+    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth #TODO: add logic to get current pipeline model
+    PATH_PREFIX: qa
+    ROUTE_NAME: qa
+
+
 deploy_prod:
-  stage: deploy
-  image: alpine:3.20
+  extends: .deploy_common
   when: manual
   variables:
     NAMESPACE: kserve-prod
-    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth
+    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth #TODO: add logic to get current pipeline model
     PATH_PREFIX: prod
     ROUTE_NAME: prod
-    IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:66
-  before_script:
-    - set -euo pipefail
-    - apk add --no-cache curl jq gettext aws-cli ca-certificates
-    - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
-    - chmod +x /usr/local/bin/kubectl
-    
-    - aws --version
-    - aws sts get-caller-identity
-
-    - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
-    - export KUBECONFIG=$PWD/kubeconfig
-  script:
-    - mkdir -p kserve/out
-    - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-prod.yaml
-    - envsubst < kserve/httproute.tmpl.yaml > kserve/out/httproute-prod.yaml
-    - kubectl apply -n "$NAMESPACE" -f kserve/out/isvc-prod.yaml
-    - kubectl apply -n "$NAMESPACE" -f kserve/out/httproute-prod.yaml
-    - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
-    - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s

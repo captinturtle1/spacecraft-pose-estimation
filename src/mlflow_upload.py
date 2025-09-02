@@ -53,7 +53,6 @@ with mlflow.start_run(run_name="register-existing-pth") as run:
         mlflow.pytorch.save_model(
             pytorch_model=model,
             path=local_model_dir,
-            code_paths=["src"],
         )
         mlflow.log_artifacts(local_model_dir, artifact_path="model")
 
