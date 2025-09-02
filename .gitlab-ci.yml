@@ -70,24 +70,39 @@ deploy_qa:
     AWS_PAGER: ""
     KUBECTL_VERSION: "v1.30.2"
     NAMESPACE: kserve-test
-    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth #temp hardcoded
+    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth
     PATH_PREFIX: qa
     ROUTE_NAME: qa
-    IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:52 #temp hardcoded
+    IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:52
   before_script:
     - set -euo pipefail
-    - apk add --no-cache aws-cli curl jq gettext
+    - apk add --no-cache curl jq gettext aws-cli
     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
     - chmod +x /usr/local/bin/kubectl
+
+    - test -n "${AWS_ACCESS_KEY_ID:-}" && test -n "${AWS_SECRET_ACCESS_KEY:-}" || { echo "❌ Missing AWS creds in CI vars"; exit 1; }
+
     - aws --version
-    - kubectl version --client
+    - aws sts get-caller-identity
+    - aws eks describe-cluster --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" >/dev/null
+
     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
     - export KUBECONFIG=$PWD/kubeconfig
+
+    - kubectl version --client
+    - kubectl cluster-info
+    - kubectl get ns
+    - kubectl -n "$NAMESPACE" get deploy,svc || true
+
   script:
     - set -euo pipefail
     - mkdir -p kserve/out
     - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-qa.yaml
     - envsubst < kserve/httproute.tmpl.yaml > kserve/out/httproute-qa.yaml
+
+    - echo "--- isvc-qa.yaml ---"; sed -n '1,200p' kserve/out/isvc-qa.yaml
+    - echo "--- httproute-qa.yaml ---"; sed -n '1,200p' kserve/out/httproute-qa.yaml
+
     - kubectl apply -n "$NAMESPACE" -f kserve/out/isvc-qa.yaml
     - kubectl apply -n "$NAMESPACE" -f kserve/out/httproute-qa.yaml
     - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
