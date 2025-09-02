@@ -76,33 +76,30 @@ deploy_qa:
     IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:52
   before_script:
     - set -euo pipefail
-    - apk add --no-cache curl jq gettext aws-cli
+    - apk add --no-cache curl jq gettext aws-cli ca-certificates
     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
     - chmod +x /usr/local/bin/kubectl
 
-    - test -n "${AWS_ACCESS_KEY_ID:-}" && test -n "${AWS_SECRET_ACCESS_KEY:-}" || { echo "❌ Missing AWS creds in CI vars"; exit 1; }
-
+    - test -n "${AWS_ACCESS_KEY_ID:-}" && test -n "${AWS_SECRET_ACCESS_KEY:-}" || { echo "❌ Missing AWS creds"; exit 1; }
     - aws --version
     - aws sts get-caller-identity
-    - aws eks describe-cluster --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" >/dev/null
 
     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
     - export KUBECONFIG=$PWD/kubeconfig
 
+    - EP=$(aws eks describe-cluster --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" | jq -r .cluster.endpoint)
+    - CA=$(aws eks describe-cluster --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" | jq -r .cluster.certificateAuthority.data)
+    - aws eks get-token --cluster-name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" | jq -r .status.token > token
+    - echo "$CA" | base64 -d > ca.crt
+    - COLON=":"
+    - echo "Curl /version:"; curl -sS --connect-timeout 10 --cacert ca.crt -H "Authorization${COLON} Bearer $(cat token)" "$EP/version" || true
     - kubectl version --client
-    - kubectl cluster-info
-    - kubectl get ns
-    - kubectl -n "$NAMESPACE" get deploy,svc || true
-
+    - kubectl --v=8 get ns || true
   script:
     - set -euo pipefail
     - mkdir -p kserve/out
     - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-qa.yaml
     - envsubst < kserve/httproute.tmpl.yaml > kserve/out/httproute-qa.yaml
-
-    - echo "--- isvc-qa.yaml ---"; sed -n '1,200p' kserve/out/isvc-qa.yaml
-    - echo "--- httproute-qa.yaml ---"; sed -n '1,200p' kserve/out/httproute-qa.yaml
-
     - kubectl apply -n "$NAMESPACE" -f kserve/out/isvc-qa.yaml
     - kubectl apply -n "$NAMESPACE" -f kserve/out/httproute-qa.yaml
     - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
