@@ -60,7 +60,7 @@ def sync_data_from_minio():
             )
         else:
             logging.error(f"An unexpected MinIO response error occurred: {err}")
-        return [], []  # Stop execution after a connection error
+        return [], []
     except urllib3.exceptions.MaxRetryError as err:
         if isinstance(err.reason, urllib3.exceptions.SSLError) and isinstance(
             err.reason.args[0], ssl.SSLCertVerificationError

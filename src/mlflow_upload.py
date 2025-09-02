@@ -10,7 +10,7 @@ TRACKING_URI = (
     "http://a5763c7a553e04dceba2cf87be224907-302231980.us-west-2.elb.amazonaws.com:5000"
 )
 S3_ENDPOINT = f"{'https' if config.MINIO_USE_SSL else 'http'}://{config.MINIO_ENDPOINT}"
-MODEL_NAME_REG = "spacecraft-pose-estimation"  # <-- Registry name (change if you want)
+MODEL_NAME_REG = "spacecraft-pose-estimation"
 
 os.environ["MLFLOW_TRACKING_URI"] = TRACKING_URI
 os.environ["MLFLOW_S3_ENDPOINT_URL"] = S3_ENDPOINT
@@ -29,7 +29,7 @@ weights_path = os.path.join(config.MODEL_OUTPUT_DIR, config.MODEL_NAME)
 if not os.path.isfile(weights_path):
     raise FileNotFoundError(f"Model weights not found at {weights_path}")
 
-device = torch.device("cpu")  # logging can be CPU
+device = torch.device("cpu")
 model = KeypointMobileNetV2().to(device)
 state = torch.load(weights_path, map_location=device)
 model.load_state_dict(state)
@@ -50,7 +50,11 @@ with mlflow.start_run(run_name="register-existing-pth") as run:
     with tempfile.TemporaryDirectory() as tmp:
         local_model_dir = os.path.join(tmp, "model")
 
-        mlflow.pytorch.save_model(model, local_model_dir)
+        mlflow.pytorch.save_model(
+            pytorch_model=model,
+            path=local_model_dir,
+            code_paths=["src"],
+        )
         mlflow.log_artifacts(local_model_dir, artifact_path="model")
 
 res = mlflow.register_model(model_uri=f"runs:/{run_id}/model", name=MODEL_NAME_REG)

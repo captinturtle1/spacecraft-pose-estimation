@@ -8,7 +8,7 @@ case "$1" in
     python src/train.py "$@"
 
     echo "Training complete. Running MLflow logic..."
-    exec python src/mlflow_logic.py
+    exec python src/mlflow_upload.py
     ;;
 
   predict)
