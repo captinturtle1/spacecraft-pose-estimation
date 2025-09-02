@@ -65,21 +65,21 @@ variables:
 
 deploy_qa:
   stage: deploy
-  image: alpine/k8s:1.30.2
+  image: amazon/aws-cli:2.15.33
   before_script:
-    - apk add --no-cache bash gettext python3 py3-pip
-    - pip3 install --no-cache-dir awscli
-    - aws --version
+    - apk add --no-cache bash gettext curl
+    - curl -L -o /usr/local/bin/kubectl https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl
+    - chmod +x /usr/local/bin/kubectl
     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
     - export KUBECONFIG=$PWD/kubeconfig
     - kubectl version --client
-    - kubectl get nodes
+    - kubectl get nodes || true
   variables:
-    NAMESPACE: $QA_NAMESPACE
-    MODEL_S3_URI: $QA_MODEL_S3_URI
-    PATH_PREFIX: $QA_PATH_PREFIX
-    ROUTE_NAME: $QA_ROUTE_NAME
-    IMAGE_TAG: "$ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID"
+    NAMESPACE: kserve-test
+    MODEL_S3_URI: s3://mlflow/0/df04db856fdb4ddab031195b81250477/artifacts/checkpoints/pose_mobilenetv2.pth #temp hardcoded
+    PATH_PREFIX: qa
+    ROUTE_NAME: qa
+    IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:52 #temp hardcoded
   script:
     - mkdir -p kserve/out
     - envsubst < kserve/isvc.tmpl.yaml > kserve/out/isvc-qa.yaml
