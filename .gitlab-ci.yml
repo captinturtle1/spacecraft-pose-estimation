@@ -10,61 +10,42 @@ variables:
   ECR_REPO: spacecraft-pose-estimation
   IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
 
-.aws_ecr_setup:
-  script:
+.kaniko_ecr_setup:
+  before_script:
+    - mkdir -p /kaniko/.docker
+    - echo "{\"credsStore\":\"ecr-login\"}" > /kaniko/.docker/config.json
     - apk add --no-cache python3 py3-pip
-    - pip3 install awscli
-    - aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
-    - aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
-    - aws configure set default.region $AWS_REGION
-    - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
+    - pip3 install awscli amazon-ecr-credential-helper
 
 build_image:
   stage: build
-  image: docker:23.0.6
-  services:
-    - name: docker:23.0.6-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-    DOCKER_DRIVER: overlay2
-  before_script:
-    - sleep 300
-    - docker info
+  image:
+    name: gcr.io/kaniko-project/executor:v1.9.0-debug
+    entrypoint: [""]
+  extends: .kaniko_ecr_setup
   script:
-    - !reference [.aws_ecr_setup, script]
-    - echo "DOCKER_HOST=$DOCKER_HOST"
-    - getent hosts docker || true
-    - docker build -t $IMAGE_TAG .
-    - docker push $IMAGE_TAG
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "${IMAGE_TAG}"
+      --cache=true
+      --cache-repo="${ECR_DOMAIN}/${ECR_REPO}-cache"
 
 unit_tests:
   stage: test
   needs: [build_image]
-  image: docker:20.10.16
-  services:
-    - name: docker:20.10.16-dind
-      alias: docker
-      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
+  image: $IMAGE_TAG
   script:
-    - !reference [.aws_ecr_setup, script]
-    - docker pull $IMAGE_TAG
-    - docker run --rm $IMAGE_TAG unit_test
+    - unit_test
 
 train_model:
   stage: train
   needs: [unit_tests]
-  image: docker:20.10.16
-  services:
-    - name: docker:20.10.16-dind
-      alias: docker
-      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
+  image: $IMAGE_TAG
   script:
-    - !reference [.aws_ecr_setup, script]
-    - docker pull $IMAGE_TAG
     - mkdir -p outputs
-    - docker run --rm -v "$CI_PROJECT_DIR/outputs:/app/outputs" $IMAGE_TAG train
+    - train
+
   artifacts:
     paths:
       - outputs/mlflow/mlflow_data.json
@@ -86,15 +67,11 @@ train_model:
   script:
     - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
     - export MODEL_S3_URI
-
     - mkdir -p kserve/out
-
     - envsubst '$MODEL_S3_URI $PATH_PREFIX $ROUTE_NAME' < kserve/isvc.tmpl.yaml > kserve/out/isvc-$ROUTE_NAME.yaml
     - envsubst '$PATH_PREFIX $ROUTE_NAME' < kserve/httproute.tmpl.yaml > kserve/out/httproute-$ROUTE_NAME.yaml
-
     - kubectl apply -n $NAMESPACE -f kserve/out/isvc-$ROUTE_NAME.yaml
     - kubectl apply -n $NAMESPACE -f kserve/out/httproute-$ROUTE_NAME.yaml
-
     - kubectl -n $NAMESPACE delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
     - kubectl -n $NAMESPACE rollout status deploy/posemod-predictor --timeout=180s
 
