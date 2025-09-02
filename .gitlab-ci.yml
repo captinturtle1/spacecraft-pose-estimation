@@ -9,8 +9,10 @@ variables:
   ECR_DOMAIN: 132481025057.dkr.ecr.$AWS_REGION.amazonaws.com
   ECR_REPO: spacecraft-pose-estimation
   IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
-  DOCKER_HOST: tcp://docker:2375
-  DOCKER_TLS_CERTDIR: ""
+  DOCKER_DRIVER: overlay2
+  DOCKER_HOST: tcp://docker:2376
+  DOCKER_TLS_CERTDIR: "/certs"
+  DOCKER_CERT_PATH: "/certs/client"
 
 .aws_ecr_setup:
   script:
@@ -27,7 +29,6 @@ build_image:
   services:
     - name: docker:20.10.16-dind
       alias: docker
-      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker build -t $IMAGE_TAG .
@@ -40,7 +41,6 @@ unit_tests:
   services:
     - name: docker:20.10.16-dind
       alias: docker
-      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
@@ -53,7 +53,6 @@ train_model:
   services:
     - name: docker:20.10.16-dind
       alias: docker
-      command: ["--host=tcp://0.0.0.0:2375","--tls=false"]
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
