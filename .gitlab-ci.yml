@@ -31,6 +31,8 @@ build_image:
       alias: docker
   script:
     - !reference [.aws_ecr_setup, script]
+    - echo "DOCKER_HOST=$DOCKER_HOST"
+    - getent hosts docker || true
     - docker build -t $IMAGE_TAG .
     - docker push $IMAGE_TAG
 
