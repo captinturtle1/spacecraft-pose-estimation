@@ -118,9 +118,6 @@ train_model:
         kubectl get httproute "${ROUTE_NAME}" -n "${NAMESPACE}" -o yaml | scrub \
           > "artifacts/backups/${ROUTE_NAME}/httproute-${ROUTE_NAME}.yaml"
       fi
-  artifacts:
-    paths:
-      - artifacts/backups/${ROUTE_NAME}
 
 .deploy_common:
   stage: deploy
@@ -151,6 +148,9 @@ train_model:
 
     - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
     - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
+  artifacts:
+    paths:
+      - artifacts/backups/${ROUTE_NAME}
 
 deploy_qa:
   extends: .deploy_common
