@@ -1,12 +1,13 @@
 import os
-from fastapi import FastAPI, UploadFile, File
-from PIL import Image
 import torch
-from torchvision import transforms
 import io
 import logging
 import numpy as np
+
+from fastapi import FastAPI, UploadFile, File
 from contextlib import asynccontextmanager
+from torchvision import transforms
+from PIL import Image
 
 from src import config
 from src.model import KeypointMobileNetV2

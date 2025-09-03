@@ -5,16 +5,18 @@ import csv
 import logging
 import argparse
 import random
-import numpy as np
 import torch
-import torch.nn as nn
-import torch.optim as optim
 import tempfile
 import mlflow
 import mlflow.pytorch
-from mlflow.tracking import MlflowClient
 
+import numpy as np
+import torch.nn as nn
+import torch.optim as optim
+
+from mlflow.tracking import MlflowClient
 from torch.utils.data import DataLoader, random_split
+
 from src import config
 from src.data_processing import sync_data_from_minio, SpacecraftPoseDataset
 from src.model import KeypointMobileNetV2
@@ -127,10 +129,10 @@ def train_model(output_path, model_name):
         run_id = run.info.run_id
         exp_id = run.info.experiment_id
         logging.info(
-            f"🏃 View run train at: {config.MLFLOW_TRACKING_URI}/#/experiments/{exp_id}/runs/{run_id}"
+            f"View run train at: {config.MLFLOW_TRACKING_URI}/#/experiments/{exp_id}/runs/{run_id}"
         )
         logging.info(
-            f"🧪 View experiment at: {config.MLFLOW_TRACKING_URI}/#/experiments/{exp_id}"
+            f"View experiment at: {config.MLFLOW_TRACKING_URI}/#/experiments/{exp_id}"
         )
 
         mlflow.log_params(
@@ -223,7 +225,7 @@ def train_model(output_path, model_name):
 
         name = os.getenv("MLFLOW_REGISTER_NAME", config.MODEL_NAME_REG)
         res = mlflow.register_model(model_uri=f"runs:/{run_id}/model", name=name)
-        logging.info(f"📦 Registered model '{name}' version={res.version}")
+        logging.info(f"Registered model '{name}' version={res.version}")
 
         try:
             client = MlflowClient()

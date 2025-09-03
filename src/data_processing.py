@@ -1,14 +1,15 @@
 import os
 import json
+import torch
+import logging
+import urllib3
+import ssl
+
 from minio import Minio
 from minio.error import InvalidResponseError
 from PIL import Image
 from torch.utils.data import Dataset
 from torchvision import transforms
-import torch
-import logging
-import urllib3
-import ssl
 
 from src import config
 
@@ -55,9 +56,6 @@ def sync_data_from_minio():
             logging.error(
                 "Connection failed: The client is using HTTP but the MinIO server expects HTTPS."
             )
-            logging.error(
-                "FIX: Please set 'MINIO_USE_SSL = True' in your src/config.py file."
-            )
         else:
             logging.error(f"An unexpected MinIO response error occurred: {err}")
         return [], []
@@ -66,9 +64,6 @@ def sync_data_from_minio():
             err.reason.args[0], ssl.SSLCertVerificationError
         ):
             logging.error("Connection failed: SSL certificate verification failed.")
-            logging.error(
-                "FIX: If using a self-signed certificate for local development, set 'MINIO_VERIFY_SSL = False' in your src/config.py file."
-            )
         else:
             logging.error(f"A connection error occurred: {err}")
         return [], []

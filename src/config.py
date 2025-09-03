@@ -16,7 +16,6 @@ def env_bool(name, default=False):
 def normalize_minio_endpoint(ep):
     """
     MinIO SDK wants host[:port] without scheme or path.
-    If someone set http(s)://..., strip it.
     """
     if not ep:
         return ep

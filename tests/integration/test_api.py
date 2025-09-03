@@ -1,7 +1,8 @@
 import os
-from PIL import Image
 import pytest
 import requests
+
+from PIL import Image
 
 ENDPOINT_BASE_URL = os.getenv("KSERVE_ENDPOINT")
 PREDICT_ROUTE = f"{ENDPOINT_BASE_URL}/qa/predict/"
