@@ -1,9 +1,12 @@
 import os
 import json
-import torch
-from PIL import Image
-import pytest
 import sys
+
+import pytest
+import torch
+
+from PIL import Image
+
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
