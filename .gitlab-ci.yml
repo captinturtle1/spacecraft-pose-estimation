@@ -11,6 +11,7 @@ variables:
   ECR_DOMAIN: 132481025057.dkr.ecr.$AWS_REGION.amazonaws.com
   ECR_REPO: spacecraft-pose-estimation
   IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
+  MODEL_NAME_REG: spacecraft-pose-estimation
 
 .aws_ecr_setup:
   script:
@@ -97,7 +98,7 @@ train_model:
       import os
       import sys
 
-      model_name = os.environ.get('MODEL_NAME_REG', 'default-model-name')
+      model_name = os.environ.get('MODEL_NAME_REG')
       pipeline_id = os.environ.get('CI_PIPELINE_IID')
       
       print(f'Searching for MLflow run with tag ci_pipeline_id={pipeline_id} in experiment {model_name}...', file=sys.stderr)
