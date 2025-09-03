@@ -1,6 +1,6 @@
 stages:
-  - build
   - test
+  - build
   - train
   - deploy
 
@@ -19,8 +19,28 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
+unit_tests:
+  stage: test
+  image: python:3.9-slim
+  variables:
+    PIP_NO_CACHE_DIR: "1"
+    PYTHONPATH: "$CI_PROJECT_DIR"
+  cache:
+    key: "pip-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .cache/pip
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
+    - python -m pip install --upgrade pip
+    - python -m pip config set global.cache-dir .cache/pip
+    - python -m pip install --no-cache-dir -r requirements.txt
+    - python -m pip install --no-cache-dir -r requirements-dev.txt
+  script:
+    - pytest -q tests/unit
+
 build_image:
   stage: build
+  needs: [unit_tests]
   image: docker:20.10.16
   services:
     - name: docker:20.10.16-dind
@@ -34,21 +54,6 @@ build_image:
     - getent hosts docker || true
     - docker build -t $IMAGE_TAG .
     - docker push $IMAGE_TAG
-
-unit_tests:
-  stage: test
-  needs: [build_image]
-  image: docker:20.10.16
-  services:
-    - name: docker:20.10.16-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-  script:
-    - !reference [.aws_ecr_setup, script]
-    - docker pull $IMAGE_TAG
-    - docker run --rm $IMAGE_TAG unit_test
 
 train_model:
   stage: train
