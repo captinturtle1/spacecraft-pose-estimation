@@ -4,6 +4,7 @@ set -euo pipefail
 case "$1" in
   train)
     echo "Running Training Script..."
+    shift
     exec python -m src.train "$@"
     ;;
 
