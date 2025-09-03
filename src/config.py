@@ -37,7 +37,7 @@ MINIO_DEFAULT_REGION = env_str("MINIO_DEFAULT_REGION", "us-east-1")
 
 PIPELINE_ID = os.getenv("CI_PIPELINE_ID", 1337)
 
-BUCKET_NAME = "spacecraft-pose-estimation"
+BUCKET_NAME = "spacecraft-pose-estimation-smol"
 BRONZE_LAYER_PATH = "bronze/"
 IMAGE_DIR_NAME = "images"
 LABEL_DIR_NAME = "labels"
@@ -45,11 +45,11 @@ LOCAL_DATA_PATH = "data/bronze"
 
 DATA_SUBSET_FRACTION = 1.0
 MODEL_OUTPUT_SIZE = 7
-IMAGE_WIDTH = 128
-IMAGE_HEIGHT = 128
+IMAGE_WIDTH = 256
+IMAGE_HEIGHT = 256
 BATCH_SIZE = 32
 LEARNING_RATE = 0.001
-EPOCHS = 10
+EPOCHS = 15
 
 MODEL_OUTPUT_DIR = "outputs/models/"
 MODEL_NAME = "pose_mobilenetv2.pth"
