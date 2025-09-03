@@ -1,5 +1,3 @@
-# Save this file as: k8s/pytorchjob-template.yaml
-
 apiVersion: "kubeflow.org/v1"
 kind: PyTorchJob
 metadata:
