@@ -1,0 +1,24 @@
+# Save this file as: k8s/pytorchjob-template.yaml
+
+apiVersion: "kubeflow.org/v1"
+kind: PyTorchJob
+metadata:
+  name: spacecraft-training-run-__CI_PIPELINE_IID__
+  namespace: kubeflow
+spec:
+  pytorchReplicaSpecs:
+    Master:
+      replicas: 1
+      restartPolicy: OnFailure
+      template:
+        spec:
+          containers:
+            - name: pytorch
+              image: __IMAGE_TAG__
+              command: ["python", "train.py"]
+              env:
+                - name: CI_PIPELINE_ID
+                  value: "__CI_PIPELINE_IID__"
+              envFrom:
+                - secretRef:
+                    name: training-secrets

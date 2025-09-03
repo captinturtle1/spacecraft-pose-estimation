@@ -35,6 +35,8 @@ MINIO_USE_SSL = env_bool("MINIO_USE_SSL", True)
 MINIO_VERIFY_SSL = env_bool("MINIO_VERIFY_SSL", False)
 MINIO_DEFAULT_REGION = env_str("MINIO_DEFAULT_REGION", "us-east-1")
 
+PIPELINE_ID = os.getenv("CI_PIPELINE_ID", 1337)
+
 BUCKET_NAME = "spacecraft-pose-estimation-smol"
 BRONZE_LAYER_PATH = "bronze/"
 IMAGE_DIR_NAME = "images"
