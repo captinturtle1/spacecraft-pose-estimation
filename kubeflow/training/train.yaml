@@ -13,7 +13,7 @@ spec:
           containers:
             - name: pytorch
               image: __IMAGE_TAG__
-              command: ["python", "train.py"]
+              command: ["python", "src/train.py"]
               env:
                 - name: CI_PIPELINE_ID
                   value: "__CI_PIPELINE_IID__"
