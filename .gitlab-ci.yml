@@ -34,7 +34,7 @@ unit_tests:
     - python -m pip install --upgrade pip
     - python -m pip config set global.cache-dir .cache/pip
     - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
-    - python -m pip install --no-cache-dir -r requirements-test.txt
+    - python -m pip install --no-cache-dir -r requirements.txt
   script:
     - pytest -q tests/unit
 
