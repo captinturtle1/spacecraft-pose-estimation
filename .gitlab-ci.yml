@@ -112,7 +112,7 @@ train_model:
       run_id = runs.iloc[0].run_id
       artifact_uri = mlflow.get_run(run_id).info.artifact_uri
       
-      final_model_uri = f'{artifact_uri}/model'
+      final_model_uri = f'{artifact_uri}/checkpoints/pose_mobilenetv2.pth'
       
       print(final_model_uri)
       ")
