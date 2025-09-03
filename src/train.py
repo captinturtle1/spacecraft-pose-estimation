@@ -19,22 +19,32 @@ from src import config
 from src.data_processing import sync_data_from_minio, SpacecraftPoseDataset
 from src.model import KeypointMobileNetV2
 
-os.environ.setdefault("GIT_PYTHON_REFRESH", "quiet")
 
-TRACKING_URI = config.MLFLOW_TRACKING_URI
-S3_ENDPOINT = f"{'https' if config.MINIO_USE_SSL else 'http'}://{config.MINIO_ENDPOINT}"
+def require(name, val):
+    if not val or (isinstance(val, str) and not val.strip()):
+        raise RuntimeError(f"Missing required configuration: {name}")
 
-os.environ["MLFLOW_TRACKING_URI"] = TRACKING_URI
-os.environ["MLFLOW_S3_ENDPOINT_URL"] = S3_ENDPOINT
+
+require("MLFLOW_TRACKING_URI", config.MLFLOW_TRACKING_URI)
+require("MINIO_ENDPOINT", config.MINIO_ENDPOINT)
+require("MINIO_ACCESS_KEY", config.MINIO_ACCESS_KEY)
+require("MINIO_SECRET_KEY", config.MINIO_SECRET_KEY)
+
+scheme = "https" if config.MINIO_USE_SSL else "http"
+s3_url = f"{scheme}://{config.MINIO_ENDPOINT}"
+
+os.environ["MLFLOW_TRACKING_URI"] = config.MLFLOW_TRACKING_URI
+os.environ["MLFLOW_S3_ENDPOINT_URL"] = s3_url
 os.environ["AWS_ACCESS_KEY_ID"] = config.MINIO_ACCESS_KEY
 os.environ["AWS_SECRET_ACCESS_KEY"] = config.MINIO_SECRET_KEY
 os.environ["AWS_DEFAULT_REGION"] = config.MINIO_DEFAULT_REGION
 os.environ["AWS_S3_ADDRESSING_STYLE"] = "path"
 os.environ["AWS_EC2_METADATA_DISABLED"] = "true"
+
 if config.MINIO_USE_SSL and not config.MINIO_VERIFY_SSL:
     os.environ["MLFLOW_S3_IGNORE_TLS"] = "true"
 
-mlflow.set_tracking_uri(TRACKING_URI)
+mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
@@ -117,9 +127,11 @@ def train_model(output_path, model_name):
         run_id = run.info.run_id
         exp_id = run.info.experiment_id
         logging.info(
-            f"🏃 View run train at: {TRACKING_URI}/#/experiments/{exp_id}/runs/{run_id}"
+            f"🏃 View run train at: {config.MLFLOW_TRACKING_URI}/#/experiments/{exp_id}/runs/{run_id}"
         )
-        logging.info(f"🧪 View experiment at: {TRACKING_URI}/#/experiments/{exp_id}")
+        logging.info(
+            f"🧪 View experiment at: {config.MLFLOW_TRACKING_URI}/#/experiments/{exp_id}"
+        )
 
         mlflow.log_params(
             {
@@ -221,9 +233,9 @@ def train_model(output_path, model_name):
                     break
                 time.sleep(1)
             logging.info(f"Model version status: {mv.status}")
-            logging.info(f"Model UI: {TRACKING_URI}/#/models/{name}")
+            logging.info(f"Model UI: {config.MLFLOW_TRACKING_URI}/#/models/{name}")
             logging.info(
-                f"Version UI: {TRACKING_URI}/#/models/{name}/versions/{res.version}"
+                f"Version UI: {config.MLFLOW_TRACKING_URI}/#/models/{name}/versions/{res.version}"
             )
         except Exception as e:
             logging.warning(f"Could not poll model version status: {e}")

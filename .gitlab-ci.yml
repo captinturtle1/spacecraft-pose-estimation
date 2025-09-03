@@ -19,40 +19,8 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
-# build_image:
-#   stage: build
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_ecr_setup, script]
-#     - echo "DOCKER_HOST=$DOCKER_HOST"
-#     - getent hosts docker || true
-#     - docker build -t $IMAGE_TAG .
-#     - docker push $IMAGE_TAG
-
-# unit_tests:
-#   stage: test
-#   needs: [build_image]
-#   image: docker:20.10.16
-#   services:
-#     - name: docker:20.10.16-dind
-#       alias: docker
-#   variables:
-#     DOCKER_HOST: tcp://docker:2375
-#     DOCKER_TLS_CERTDIR: ""
-#   script:
-#     - !reference [.aws_ecr_setup, script]
-#     - docker pull $IMAGE_TAG
-#     - docker run --rm $IMAGE_TAG unit_test
-
-train_model:
-  stage: train
-  # needs: [unit_tests]
+build_image:
+  stage: build
   image: docker:20.10.16
   services:
     - name: docker:20.10.16-dind
@@ -60,7 +28,38 @@ train_model:
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
-    IMAGE_TAG: 132481025057.dkr.ecr.us-west-2.amazonaws.com/spacecraft-pose-estimation:98 #temp hardcode
+  script:
+    - !reference [.aws_ecr_setup, script]
+    - echo "DOCKER_HOST=$DOCKER_HOST"
+    - getent hosts docker || true
+    - docker build -t $IMAGE_TAG .
+    - docker push $IMAGE_TAG
+
+unit_tests:
+  stage: test
+  needs: [build_image]
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - !reference [.aws_ecr_setup, script]
+    - docker pull $IMAGE_TAG
+    - docker run --rm $IMAGE_TAG unit_test
+
+train_model:
+  stage: train
+  needs: [unit_tests]
+  image: docker:20.10.16
+  services:
+    - name: docker:20.10.16-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
   script:
     - !reference [.aws_ecr_setup, script]
     - docker pull $IMAGE_TAG
@@ -68,7 +67,7 @@ train_model:
     - docker run --rm
       -v "$CI_PROJECT_DIR/outputs:/app/outputs"
       -e MLFLOW_TRACKING_URI=$MLFLOW_TRACKING_URI
-      -e MINIO_ENDPOINT_URL=$MINIO_ENDPOINT_URL
+      -e MINIO_ENDPOINT=$MINIO_ENDPOINT
       -e MINIO_ACCESS_KEY=$MINIO_ACCESS_KEY
       -e MINIO_SECRET_KEY=$MINIO_SECRET_KEY
       $IMAGE_TAG train

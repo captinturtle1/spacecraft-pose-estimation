@@ -5,7 +5,7 @@ case "$1" in
   train)
     echo "Running Training Script..."
     shift
-    exec python src/train.py "$@"
+    exec python -m src.train "$@"
     ;;
 
   predict)
@@ -28,7 +28,7 @@ case "$1" in
   eval)
     echo "Running Evaluation Script..."
     shift
-    exec python src/evaluate.py "$@"
+    exec python -m src.evaluate "$@"
     ;;
 
   *)
