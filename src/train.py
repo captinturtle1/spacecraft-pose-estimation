@@ -128,6 +128,7 @@ def train_model(output_path, model_name):
     with mlflow.start_run(run_name="train") as run:
         run_id = run.info.run_id
         exp_id = run.info.experiment_id
+        mlflow.set_tag("ci_pipeline_id", config.PIPELINE_ID)
         logging.info(
             f"View run train at: {config.MLFLOW_TRACKING_URI}/#/experiments/{exp_id}/runs/{run_id}"
         )

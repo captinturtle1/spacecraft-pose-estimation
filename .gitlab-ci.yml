@@ -51,7 +51,7 @@ variables:
 
 build_image:
   stage: build
-  needs: [unit_tests]
+  # needs: [unit_tests]
   image: docker:20.10.16
   services:
     - name: docker:20.10.16-dind
