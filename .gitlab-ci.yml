@@ -3,6 +3,8 @@ stages:
   - build
   - train
   - deploy
+  - integration
+  - rollback
 
 variables:
   EKS_CLUSTER_NAME: mlops-cluster
@@ -19,8 +21,7 @@ variables:
     - aws configure set default.region $AWS_REGION
     - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
 
-unit_tests:
-  stage: test
+.test-common:
   image: python:3.9-slim
   variables:
     PIP_NO_CACHE_DIR: "1"
@@ -29,6 +30,16 @@ unit_tests:
     key: "pip-${CI_COMMIT_REF_SLUG}"
     paths:
       - .cache/pip
+  artifacts:
+    when: always
+    paths:
+      - report.xml
+    reports:
+      junit: report.xml
+
+unit_tests:
+  extends: .test-common
+  stage: test
   before_script:
     - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
     - python -m pip install --upgrade pip
@@ -36,7 +47,7 @@ unit_tests:
     - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision
     - python -m pip install --no-cache-dir -r requirements.txt
   script:
-    - pytest -q tests/unit
+    - pytest -q tests/unit --junitxml=report.xml
 
 build_image:
   stage: build
@@ -147,6 +158,7 @@ deploy_qa:
     NAMESPACE: kserve-test
     PATH_PREFIX: qa
     ROUTE_NAME: qa
+    ISVC_NAME: posemod
 
 deploy_prod:
   extends: .deploy_common
@@ -155,9 +167,20 @@ deploy_prod:
     NAMESPACE: kserve-prod
     PATH_PREFIX: prod
     ROUTE_NAME: prod
+    ISVC_NAME: posemod
+
+integration_tests:
+  extends: .test-common
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
+    - python -m pip install --upgrade pip
+    - python -m pip config set global.cache-dir .cache/pip
+    - python -m pip install --no-cache-dir -r requirements-int-test.txt
+  script:
+    - pytest -q tests/integration --junitxml=report.xml
 
 .rollback_common:
-  stage: deploy
+  stage: rollback
   when: manual
   image: alpine:3.20
   before_script:
