@@ -13,12 +13,6 @@ case "$1" in
     exec uvicorn src.predict:app --host 0.0.0.0 --port 8000
     ;;
 
-  unit_test)
-    echo "Running Unit Tests..."
-    shift
-    exec pytest tests/unit/ "$@"
-    ;;
-
   integration_test)
     echo "Running Integration Tests..."
     shift

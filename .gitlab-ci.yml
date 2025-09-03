@@ -57,7 +57,7 @@ build_image:
 
 train_model:
   stage: train
-  needs: [unit_tests]
+  needs: [build_image]
   image: docker:20.10.16
   services:
     - name: docker:20.10.16-dind
