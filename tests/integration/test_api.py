@@ -3,10 +3,7 @@ from PIL import Image
 import pytest
 import requests
 
-ENDPOINT_BASE_URL = os.getenv(
-    "KSERVE_ENDPOINT",
-    "http://a077d42200460495f90481b4449127ee-901120628.us-west-2.elb.amazonaws.com",
-)
+ENDPOINT_BASE_URL = os.getenv("KSERVE_ENDPOINT")
 PREDICT_ROUTE = f"{ENDPOINT_BASE_URL}/qa/predict/"
 
 
