@@ -1,0 +1,27 @@
+.snap_prev_rev:
+  script:
+    - mkdir -p artifacts/backups/${ROUTE_NAME}
+    - |
+      scrub() {
+        yq 'del(
+            .metadata.managedFields,
+            .metadata.resourceVersion,
+            .metadata.uid,
+            .metadata.creationTimestamp,
+            .metadata.generation,
+            .status,
+            .metadata.annotations."kubectl.kubernetes.io/last-applied-configuration"
+          )'
+      }
+
+    - |
+      if kubectl get isvc "${ISVC_NAME}" -n "${NAMESPACE}" >/dev/null 2>&1; then
+        kubectl get isvc "${ISVC_NAME}" -n "${NAMESPACE}" -o yaml | scrub \
+          > "artifacts/backups/${ROUTE_NAME}/isvc-${ISVC_NAME}.yaml"
+      fi
+
+    - |
+      if kubectl get httproute "${ROUTE_NAME}" -n "${NAMESPACE}" >/dev/null 2>&1; then
+        kubectl get httproute "${ROUTE_NAME}" -n "${NAMESPACE}" -o yaml | scrub \
+          > "artifacts/backups/${ROUTE_NAME}/httproute-${ROUTE_NAME}.yaml"
+      fi

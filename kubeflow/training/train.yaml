@@ -4,6 +4,8 @@ metadata:
   name: spacecraft-training-run-__CI_PIPELINE_IID__
   namespace: kubeflow
 spec:
+  runPolicy:
+    cleanPodPolicy: All
   pytorchReplicaSpecs:
     Master:
       replicas: 1
