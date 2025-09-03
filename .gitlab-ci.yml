@@ -33,8 +33,8 @@ unit_tests:
     - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
     - python -m pip install --upgrade pip
     - python -m pip config set global.cache-dir .cache/pip
-    - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision
-    - python -m pip install --no-cache-dir -r requirements.txt
+    - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+    - python -m pip install --no-cache-dir -r requirements-test.txt
   script:
     - pytest -q tests/unit
 
@@ -80,6 +80,37 @@ train_model:
     paths:
       - outputs/mlflow/mlflow_data.json
 
+.snap_prev_rev:
+  script:
+    - mkdir -p artifacts/backups/${ROUTE_NAME}
+    - |
+      scrub() {
+        yq 'del(
+            .metadata.managedFields,
+            .metadata.resourceVersion,
+            .metadata.uid,
+            .metadata.creationTimestamp,
+            .metadata.generation,
+            .status,
+            .metadata.annotations."kubectl.kubernetes.io/last-applied-configuration"
+          )'
+      }
+
+    - |
+      if kubectl get isvc "${ISVC_NAME}" -n "${NAMESPACE}" >/dev/null 2>&1; then
+        kubectl get isvc "${ISVC_NAME}" -n "${NAMESPACE}" -o yaml | scrub \
+          > "artifacts/backups/${ROUTE_NAME}/isvc-${ISVC_NAME}.yaml"
+      fi
+
+    - |
+      if kubectl get httproute "${ROUTE_NAME}" -n "${NAMESPACE}" >/dev/null 2>&1; then
+        kubectl get httproute "${ROUTE_NAME}" -n "${NAMESPACE}" -o yaml | scrub \
+          > "artifacts/backups/${ROUTE_NAME}/httproute-${ROUTE_NAME}.yaml"
+      fi
+  artifacts:
+    paths:
+      - artifacts/backups/${ROUTE_NAME}
+
 .deploy_common:
   stage: deploy
   needs:
@@ -88,15 +119,16 @@ train_model:
   image: alpine:3.20
   before_script:
     - set -euo pipefail
-    - apk add --no-cache curl jq gettext aws-cli ca-certificates
+    - apk add --no-cache curl jq gettext aws-cli ca-certificates yq
     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
     - chmod +x /usr/local/bin/kubectl
-    - aws sts get-caller-identity
     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
     - export KUBECONFIG="$PWD/kubeconfig"
   script:
     - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
     - export MODEL_S3_URI
+
+    - !reference [.snap_prev_rev, script]
 
     - mkdir -p kserve/out
 
@@ -122,4 +154,33 @@ deploy_prod:
   variables:
     NAMESPACE: kserve-prod
     PATH_PREFIX: prod
+    ROUTE_NAME: prod
+
+.rollback_common:
+  stage: deploy
+  when: manual
+  image: alpine:3.20
+  before_script:
+    - !reference [.deploy_common, before_script]
+  script:
+    - test -d "artifacts/backups/${ROUTE_NAME}" || { echo "No backups found for ${ROUTE_NAME}"; exit 1; }
+    - kubectl -n "$NAMESPACE" apply -f "artifacts/backups/${ROUTE_NAME}" || { echo "Rollback apply failed"; exit 1; }
+    - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
+
+rollback_qa:
+  extends: .rollback_common
+  needs:
+    - job: deploy_qa
+      artifacts: true
+  variables:
+    NAMESPACE: kserve-test
+    ROUTE_NAME: qa
+  
+rollback_prod:
+  extends: .rollback_common
+  needs:
+    - job: deploy_prod
+      artifacts: true
+  variables:
+    NAMESPACE: kserve-prod
     ROUTE_NAME: prod
