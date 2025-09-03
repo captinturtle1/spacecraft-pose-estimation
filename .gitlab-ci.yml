@@ -33,7 +33,7 @@ unit_tests:
     - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
     - python -m pip install --upgrade pip
     - python -m pip config set global.cache-dir .cache/pip
-    - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+    - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision
     - python -m pip install --no-cache-dir -r requirements.txt
   script:
     - pytest -q tests/unit
