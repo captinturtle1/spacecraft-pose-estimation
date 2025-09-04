@@ -8,3 +8,5 @@
     - test -d "artifacts/backups/${ROUTE_NAME}" || { echo "No backups found for ${ROUTE_NAME}"; exit 1; }
     - kubectl -n "$NAMESPACE" apply -f "artifacts/backups/${ROUTE_NAME}" || { echo "Rollback apply failed"; exit 1; }
     - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
