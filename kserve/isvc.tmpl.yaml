@@ -16,6 +16,18 @@ spec:
       env:
       - name: MODEL_PATH
         value: "/app/outputs/models/pose_mobilenetv2.pth"
+      - name: DRIFT_COLLECTOR_URL
+        value: "http://drift-collector.mlops.svc.cluster.local/"
+      - name: POD_NAMESPACE
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.namespace
+      - name: ISVC_NAME
+        valueFrom:
+          fieldRef:
+            fieldPath: metadata.labels['serving.kserve.io/inferenceservice']
+      - name: DEPLOY_ENV
+        value: "${PATH_PREFIX}"
       volumeMounts:
       - name: model-dir
         mountPath: /app/outputs/models
@@ -48,6 +60,3 @@ spec:
     volumes:
     - name: model-dir
       emptyDir: {}
-    logger:
-      mode: all
-      url: http://drift-collector.default.svc.cluster.local

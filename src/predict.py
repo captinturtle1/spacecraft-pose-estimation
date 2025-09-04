@@ -11,6 +11,7 @@ from PIL import Image
 
 from src import config
 from src.model import KeypointMobileNetV2
+from src.drift_emit import emit_stats_async
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
@@ -80,6 +81,15 @@ async def predict(file: UploadFile = File(...)):
     image_bytes = await file.read()
 
     tensor = transform_image(image_bytes).to(device)
+
+    emit_stats_async(
+        tensor,
+        meta={
+            "isvc": os.getenv("ISVC_NAME", "posemod"),
+            "ns": os.getenv("POD_NAMESPACE", "unknown"),
+            "env": os.getenv("DEPLOY_ENV", "unknown"),
+        },
+    )
 
     with torch.no_grad():
         output = model(tensor)
