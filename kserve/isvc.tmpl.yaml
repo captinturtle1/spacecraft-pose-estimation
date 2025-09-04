@@ -48,3 +48,6 @@ spec:
     volumes:
     - name: model-dir
       emptyDir: {}
+    logger:
+      mode: all
+      url: http://drift-collector.default.svc.cluster.local
