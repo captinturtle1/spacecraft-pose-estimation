@@ -1,6 +1,10 @@
 include:
-  - ci-template/get-model-uri.yaml
-  - ci-template/snapshot-rev.yaml
+  - ci-helpers/get-model-uri.yaml
+  - ci-helpers/snapshot-rev.yaml
+  - ci-helpers/test-common.yaml
+  - ci-helpers/aws-setup.yaml
+  - ci-helpers/deploy-common.yaml
+  - ci-helpers/rollback-common.yaml
 
 stages:
   - test
@@ -16,31 +20,6 @@ variables:
   ECR_REPO: spacecraft-pose-estimation
   IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
   MODEL_NAME_REG: spacecraft-pose-estimation
-
-.aws_ecr_setup:
-  script:
-    - apk add --no-cache python3 py3-pip
-    - pip3 install awscli
-    - aws configure set aws_access_key_id $AWS_ACCESS_KEY_ID
-    - aws configure set aws_secret_access_key $AWS_SECRET_ACCESS_KEY
-    - aws configure set default.region $AWS_REGION
-    - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_DOMAIN
-
-.test-common:
-  image: python:3.9-slim
-  variables:
-    PIP_NO_CACHE_DIR: "1"
-    PYTHONPATH: "$CI_PROJECT_DIR"
-  cache:
-    key: "pip-${CI_COMMIT_REF_SLUG}"
-    paths:
-      - .cache/pip
-  artifacts:
-    when: always
-    paths:
-      - report.xml
-    reports:
-      junit: report.xml
 
 unit_tests:
   extends: .test-common
@@ -96,36 +75,6 @@ train_model:
     paths:
       - outputs/mlflow/mlflow_data.json
 
-.deploy_common:
-  stage: deploy
-  needs:
-    - job: train_model
-      artifacts: true
-  image: alpine:3.20
-  before_script:
-    - set -euo pipefail
-    - apk add --no-cache curl jq gettext aws-cli ca-certificates yq
-    - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
-    - chmod +x /usr/local/bin/kubectl
-    - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
-    - export KUBECONFIG="$PWD/kubeconfig"
-  script:
-    - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
-    - export MODEL_S3_URI
-
-    - !reference [.snap_prev_rev, script]
-
-    - mkdir -p kserve/out
-    - envsubst '$MODEL_S3_URI $PATH_PREFIX $ROUTE_NAME $NAMESPACE $IMAGE_TAG' < kserve/isvc.tmpl.yaml > "kserve/out/isvc-$ROUTE_NAME.yaml"
-    - envsubst '$PATH_PREFIX $ROUTE_NAME $NAMESPACE' < kserve/httproute.tmpl.yaml > "kserve/out/httproute-$ROUTE_NAME.yaml"
-    - kubectl apply -n "$NAMESPACE" -f "kserve/out/isvc-$ROUTE_NAME.yaml"
-    - kubectl apply -n "$NAMESPACE" -f "kserve/out/httproute-$ROUTE_NAME.yaml"
-    - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
-    - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
-  artifacts:
-    paths:
-      - artifacts/backups/${ROUTE_NAME}
-
 deploy_qa:
   extends: .deploy_common
   variables:
@@ -153,17 +102,6 @@ integration_tests:
     - python -m pip install --no-cache-dir -r requirements-int-test.txt
   script:
     - pytest -q tests/integration --junitxml=report.xml
-
-.rollback_common:
-  stage: rollback
-  when: manual
-  image: alpine:3.20
-  before_script:
-    - !reference [.deploy_common, before_script]
-  script:
-    - test -d "artifacts/backups/${ROUTE_NAME}" || { echo "No backups found for ${ROUTE_NAME}"; exit 1; }
-    - kubectl -n "$NAMESPACE" apply -f "artifacts/backups/${ROUTE_NAME}" || { echo "Rollback apply failed"; exit 1; }
-    - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
 
 rollback_qa:
   extends: .rollback_common

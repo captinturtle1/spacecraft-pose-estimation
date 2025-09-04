@@ -1,0 +1,10 @@
+.rollback_common:
+  stage: rollback
+  when: manual
+  image: alpine:3.20
+  before_script:
+    - !reference [.deploy_common, before_script]
+  script:
+    - test -d "artifacts/backups/${ROUTE_NAME}" || { echo "No backups found for ${ROUTE_NAME}"; exit 1; }
+    - kubectl -n "$NAMESPACE" apply -f "artifacts/backups/${ROUTE_NAME}" || { echo "Rollback apply failed"; exit 1; }
+    - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s

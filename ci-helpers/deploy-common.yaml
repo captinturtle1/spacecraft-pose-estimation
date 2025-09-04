@@ -1,0 +1,29 @@
+.deploy_common:
+  stage: deploy
+  needs:
+    - job: train_model
+      artifacts: true
+  image: alpine:3.20
+  before_script:
+    - set -euo pipefail
+    - apk add --no-cache curl jq gettext aws-cli ca-certificates yq
+    - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
+    - chmod +x /usr/local/bin/kubectl
+    - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
+    - export KUBECONFIG="$PWD/kubeconfig"
+  script:
+    - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
+    - export MODEL_S3_URI
+
+    - !reference [.snap_prev_rev, script]
+
+    - mkdir -p kserve/out
+    - envsubst '$MODEL_S3_URI $PATH_PREFIX $ROUTE_NAME $NAMESPACE $IMAGE_TAG' < kserve/isvc.tmpl.yaml > "kserve/out/isvc-$ROUTE_NAME.yaml"
+    - envsubst '$PATH_PREFIX $ROUTE_NAME $NAMESPACE' < kserve/httproute.tmpl.yaml > "kserve/out/httproute-$ROUTE_NAME.yaml"
+    - kubectl apply -n "$NAMESPACE" -f "kserve/out/isvc-$ROUTE_NAME.yaml"
+    - kubectl apply -n "$NAMESPACE" -f "kserve/out/httproute-$ROUTE_NAME.yaml"
+    - kubectl -n "$NAMESPACE" delete pod -l serving.kserve.io/inferenceservice=posemod --ignore-not-found=true
+    - kubectl -n "$NAMESPACE" rollout status deploy/posemod-predictor --timeout=180s
+  artifacts:
+    paths:
+      - artifacts/backups/${ROUTE_NAME}

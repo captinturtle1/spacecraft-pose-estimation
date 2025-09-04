@@ -1,0 +1,15 @@
+.test-common:
+  image: python:3.9-slim
+  variables:
+    PIP_NO_CACHE_DIR: "1"
+    PYTHONPATH: "$CI_PROJECT_DIR"
+  cache:
+    key: "pip-${CI_COMMIT_REF_SLUG}"
+    paths:
+      - .cache/pip
+  artifacts:
+    when: always
+    paths:
+      - report.xml
+    reports:
+      junit: report.xml
