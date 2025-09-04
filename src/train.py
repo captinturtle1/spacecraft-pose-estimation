@@ -118,44 +118,44 @@ def train_model(output_path, model_name):
         f"Data loaded: {len(train_dataset)} training samples, {len(val_dataset)} validation samples."
     )
 
-    logging.info("Computing drift baseline snapshot (images/targets stats)...")
-    baseline_df = build_baseline_dataframe(train_loader, max_rows=2000)
-    if baseline_df is None or baseline_df.empty:
-        logging.warning("Baseline snapshot is empty; skipping baseline artifact.")
-    else:
-        os.makedirs("outputs/drift_baseline", exist_ok=True)
-        baseline_path = os.path.join("outputs/drift_baseline", "baseline.parquet")
-        baseline_df.to_parquet(baseline_path, index=False)
-        manifest = {
-            "schema_version": baseline_df.attrs.get(
-                "schema_version", "v1_img_chstats_targets"
-            ),
-            "rows": int(len(baseline_df)),
-            "created_at": int(time.time()),
-            "source": "train_loader",
-            "notes": "Per-image channel statistics, entropy, saturation; plus simple target stats.",
-        }
-        with open(os.path.join("outputs/drift_baseline", "manifest.json"), "w") as f:
-            json.dump(manifest, f, indent=2)
-
-        mlflow.log_artifact(baseline_path, artifact_path="drift_baseline")
-        mlflow.log_artifact(
-            os.path.join("outputs/drift_baseline", "manifest.json"),
-            artifact_path="drift_baseline",
-        )
-        logging.info(
-            f"Logged drift baseline: rows={len(baseline_df)} → artifact_path=drift_baseline"
-        )
-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     logging.info(f"Using device: {device}")
     set_seeds(1337)
 
     mlflow.set_experiment(config.MODEL_NAME_REG)
-    if mlflow.active_run() is not None:
-        mlflow.end_run()
 
     with mlflow.start_run(run_name="train") as run:
+        logging.info("Computing drift baseline snapshot (images/targets stats)...")
+        baseline_df = build_baseline_dataframe(train_loader, max_rows=2000)
+        if baseline_df is None or baseline_df.empty:
+            logging.warning("Baseline snapshot is empty; skipping baseline artifact.")
+        else:
+            os.makedirs("outputs/drift_baseline", exist_ok=True)
+            baseline_path = os.path.join("outputs/drift_baseline", "baseline.parquet")
+            baseline_df.to_parquet(baseline_path, index=False)
+            manifest = {
+                "schema_version": baseline_df.attrs.get(
+                    "schema_version", "v1_img_chstats_targets"
+                ),
+                "rows": int(len(baseline_df)),
+                "created_at": int(time.time()),
+                "source": "train_loader",
+                "notes": "Per-image channel statistics, entropy, saturation; plus simple target stats.",
+            }
+            with open(
+                os.path.join("outputs/drift_baseline", "manifest.json"), "w"
+            ) as f:
+                json.dump(manifest, f, indent=2)
+
+            mlflow.log_artifact(baseline_path, artifact_path="drift_baseline")
+            mlflow.log_artifact(
+                os.path.join("outputs/drift_baseline", "manifest.json"),
+                artifact_path="drift_baseline",
+            )
+            logging.info(
+                f"Logged drift baseline: rows={len(baseline_df)} → artifact_path=drift_baseline"
+            )
+
         run_id = run.info.run_id
         exp_id = run.info.experiment_id
         mlflow.set_tag("ci_pipeline_id", config.PIPELINE_ID)
