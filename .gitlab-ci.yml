@@ -34,7 +34,8 @@ unit_tests:
   script:
     - pytest -q tests/unit --junitxml=report.xml
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
 
 build_image:
   stage: build
