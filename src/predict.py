@@ -104,6 +104,11 @@ async def predict(file: UploadFile = File(...)):
     }
 
 
+@app.get("/version/")
+def get_version():
+    return {"version": os.getenv("CI_PIPELINE_IID", "unknown")}
+
+
 @app.get("/")
 def read_root():
     return {
