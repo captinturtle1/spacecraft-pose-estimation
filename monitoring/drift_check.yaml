@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: drift-now-prod-
+  namespace: mlops
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: job
+        image: ${DRIFT_IMAGE}
+        env:
+        - name: MINIO_ENDPOINT
+          value: "${MINIO_ENDPOINT}"
+        - name: MINIO_USE_SSL
+          value: "${MINIO_USE_SSL}"
+        - name: MINIO_VERIFY_SSL
+          value: "${MINIO_VERIFY_SSL}"
+        - name: MINIO_ACCESS_KEY
+          valueFrom: { secretKeyRef: { name: minio-creds, key: MINIO_ACCESS_KEY } }
+        - name: MINIO_SECRET_KEY
+          valueFrom: { secretKeyRef: { name: minio-creds, key: MINIO_SECRET_KEY } }
+        - name: DRIFT_BUCKET
+          value: "${DRIFT_BUCKET}"
+        - name: DRIFT_PREFIX
+          value: "${DRIFT_PREFIX}"
+        - name: HOURS_BACK
+          value: "${HOURS_BACK}"
+
+        - name: MLFLOW_TRACKING_URI
+          value: "${MLFLOW_TRACKING_URI}"
+        - name: MODEL_NAME
+          value: "${MODEL_NAME}"
+
+        - name: BASELINE_S3_URI
+          value: "${MODEL_S3_URI}/artifacts/drift_baseline/baseline.parquet"
+
+        - name: MLFLOW_S3_ENDPOINT_URL
+          value: "https://${MINIO_ENDPOINT}"
+        - name: MLFLOW_S3_IGNORE_TLS
+          value: "true"
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom: { secretKeyRef: { name: mlflow-s3-cred, key: AWS_ACCESS_KEY_ID } }
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom: { secretKeyRef: { name: mlflow-s3-cred, key: AWS_SECRET_ACCESS_KEY } }
+        - name: AWS_DEFAULT_REGION
+          value: "${AWS_REGION}"
+        - name: AWS_S3_FORCE_PATH_STYLE
+          value: "true"
+        - name: AWS_EC2_METADATA_DISABLED
+          value: "true"

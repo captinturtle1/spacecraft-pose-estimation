@@ -42,7 +42,7 @@ spec:
         set -euo pipefail;
         echo "Downloading model from MinIO...";
         aws --no-verify-ssl --endpoint-url https://minio.minio-tenant.svc.cluster.local:443
-        s3 cp ${MODEL_S3_URI} /app/outputs/models/pose_mobilenetv2.pth;
+        s3 cp ${MODEL_S3_URI}/checkpoints/pose_mobilenetv2.pth /app/outputs/models/pose_mobilenetv2.pth;
         ls -lh /app/outputs/models/pose_mobilenetv2.pth;
         echo "Model ready.";
       env:

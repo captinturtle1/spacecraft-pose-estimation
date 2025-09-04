@@ -13,6 +13,7 @@ stages:
   - deploy
   - integration
   - rollback
+  - monitor
 
 variables:
   EKS_CLUSTER_NAME: mlops-cluster
@@ -120,3 +121,45 @@ rollback_prod:
   variables:
     NAMESPACE: kserve-prod
     ROUTE_NAME: prod
+
+drift_check:
+  stage: monitor
+  needs:
+    - job: train_model
+      artifacts: true
+  when: manual
+  image: alpine:3.20
+  variables:
+    DRIFT_IMAGE: "132481025057.dkr.ecr.us-west-2.amazonaws.com/drift-job:6"
+    MINIO_ENDPOINT: "minio.minio-tenant.svc.cluster.local:443"
+    MINIO_USE_SSL: "true"
+    MINIO_VERIFY_SSL: "false"
+    DRIFT_BUCKET: "drift"
+    DRIFT_PREFIX: "kserve-logs/isvc=posemod"
+    HOURS_BACK: "24"
+    MLFLOW_TRACKING_URI: "http://a5763c7a553e04dceba2cf87be224907-302231980.us-west-2.elb.amazonaws.com:5000"
+    MODEL_NAME: "spacecraft-pose-estimation"
+  before_script:
+    - set -euo pipefail
+    - apk add --no-cache curl jq gettext aws-cli ca-certificates yq
+    - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
+    - chmod +x /usr/local/bin/kubectl
+    - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
+    - export KUBECONFIG="$PWD/kubeconfig"
+  script:
+    - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
+    - echo "MODEL_S3_URI=$MODEL_S3_URI"
+    - export MODEL_S3_URI
+
+    - mkdir -p drift/out
+    - envsubst < monitoring/drift_check.yaml > drift/out/drift-job.yaml
+    - kubectl apply -f drift/out/drift-job.yaml
+
+    - JOB_NAME=$(kubectl -n mlops get jobs --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].0.metadata.name}')
+    - POD=$(kubectl -n mlops get pods -l job-name="$JOB_NAME" -o jsonpath='{.items[0].metadata.name}')
+
+    - kubectl -n mlops wait --for=condition=Ready pod/"$POD" --timeout=120s || true
+    - kubectl -n mlops logs -f "$POD" || kubectl -n mlops logs "$POD" || true
+
+    - STATUS=$(kubectl -n mlops get job "$JOB_NAME" -o jsonpath='{.status.succeeded}')
+    - if [ "$STATUS" != "1" ]; then echo "Drift job did not succeed"; kubectl -n mlops describe job "$JOB_NAME"; exit 1; fi
