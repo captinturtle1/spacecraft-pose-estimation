@@ -27,7 +27,9 @@ spec:
           fieldRef:
             fieldPath: metadata.labels['serving.kserve.io/inferenceservice']
       - name: DEPLOY_ENV
-        value: "${PATH_PREFIX}"
+        value: ${PATH_PREFIX}
+      - name: CI_PIPELINE_IID
+        value: ${CI_PIPELINE_IID}
       volumeMounts:
       - name: model-dir
         mountPath: /app/outputs/models
