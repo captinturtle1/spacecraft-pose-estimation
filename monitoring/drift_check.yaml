@@ -39,7 +39,7 @@ spec:
         - name: MODEL_NAME
           value: "${MODEL_NAME}"
         - name: BASELINE_S3_URI
-          value: "${MODEL_S3_URI}/artifacts/drift_baseline/baseline.parquet"
+          value: "${MODEL_S3_URI}/drift_baseline/baseline.parquet"
         - name: MLFLOW_S3_ENDPOINT_URL
           value: "https://${MINIO_ENDPOINT}"
         - name: MLFLOW_S3_IGNORE_TLS

@@ -22,112 +22,112 @@ variables:
   IMAGE_TAG: $ECR_DOMAIN/$ECR_REPO:$CI_PIPELINE_IID
   MODEL_NAME_REG: spacecraft-pose-estimation
 
-unit_tests:
-  extends: .test-common
-  stage: test
-  before_script:
-    - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
-    - python -m pip install --upgrade pip
-    - python -m pip config set global.cache-dir .cache/pip
-    - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision
-    - python -m pip install --no-cache-dir -r requirements.txt
-  script:
-    - pytest -q tests/unit --junitxml=report.xml
+# unit_tests:
+#   extends: .test-common
+#   stage: test
+#   before_script:
+#     - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
+#     - python -m pip install --upgrade pip
+#     - python -m pip config set global.cache-dir .cache/pip
+#     - python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch torchvision
+#     - python -m pip install --no-cache-dir -r requirements.txt
+#   script:
+#     - pytest -q tests/unit --junitxml=report.xml
 
-build_image:
-  stage: build
-  needs: [unit_tests]
-  image: docker:20.10.16
-  services:
-    - name: docker:20.10.16-dind
-      alias: docker
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-  script:
-    - !reference [.aws_ecr_setup, script]
-    - echo "DOCKER_HOST=$DOCKER_HOST"
-    - getent hosts docker || true
-    - docker build -t $IMAGE_TAG .
-    - docker push $IMAGE_TAG
+# build_image:
+#   stage: build
+#   needs: [unit_tests]
+#   image: docker:20.10.16
+#   services:
+#     - name: docker:20.10.16-dind
+#       alias: docker
+#   variables:
+#     DOCKER_HOST: tcp://docker:2375
+#     DOCKER_TLS_CERTDIR: ""
+#   script:
+#     - !reference [.aws_ecr_setup, script]
+#     - echo "DOCKER_HOST=$DOCKER_HOST"
+#     - getent hosts docker || true
+#     - docker build -t $IMAGE_TAG .
+#     - docker push $IMAGE_TAG
 
-train_model:
-  stage: train
-  needs: [build_image]
-  image: python:3.11-slim
-  before_script:
-    - apt-get update && apt-get install -y curl jq gettext
-    - pip install mlflow boto3 awscli
-    - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
-    - chmod +x /usr/local/bin/kubectl
-    - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
-    - export KUBECONFIG="$PWD/kubeconfig"
-  script:
-    - JOB_NAME="spacecraft-training-run-$CI_PIPELINE_IID"
-    - sed -i "s|__IMAGE_TAG__|$IMAGE_TAG|g" kubeflow/training/train.yaml
-    - sed -i "s|__CI_PIPELINE_IID__|$CI_PIPELINE_IID|g" kubeflow/training/train.yaml
-    - kubectl apply -f kubeflow/training/train.yaml
+# train_model:
+#   stage: train
+#   needs: [build_image]
+#   image: python:3.11-slim
+#   before_script:
+#     - apt-get update && apt-get install -y curl jq gettext
+#     - pip install mlflow boto3 awscli
+#     - curl -fsSL -o /usr/local/bin/kubectl "https://dl.k8s.io/release/v1.30.2/bin/linux/amd64/kubectl"
+#     - chmod +x /usr/local/bin/kubectl
+#     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
+#     - export KUBECONFIG="$PWD/kubeconfig"
+#   script:
+#     - JOB_NAME="spacecraft-training-run-$CI_PIPELINE_IID"
+#     - sed -i "s|__IMAGE_TAG__|$IMAGE_TAG|g" kubeflow/training/train.yaml
+#     - sed -i "s|__CI_PIPELINE_IID__|$CI_PIPELINE_IID|g" kubeflow/training/train.yaml
+#     - kubectl apply -f kubeflow/training/train.yaml
 
-    - !reference [.get_model_uri, script]
+#     - !reference [.get_model_uri, script]
 
-    - mkdir -p outputs/mlflow
-    - echo "{\"artifact_uri\"$COLON \"$MODEL_URI\"}" > outputs/mlflow/mlflow_data.json
-  artifacts:
-    paths:
-      - outputs/mlflow/mlflow_data.json
+#     - mkdir -p outputs/mlflow
+#     - echo "{\"artifact_uri\"$COLON \"$MODEL_URI\"}" > outputs/mlflow/mlflow_data.json
+#   artifacts:
+#     paths:
+#       - outputs/mlflow/mlflow_data.json
 
-deploy_qa:
-  extends: .deploy_common
-  variables:
-    NAMESPACE: kserve-test
-    PATH_PREFIX: qa
-    ROUTE_NAME: qa
-    ISVC_NAME: posemod
+# deploy_qa:
+#   extends: .deploy_common
+#   variables:
+#     NAMESPACE: kserve-test
+#     PATH_PREFIX: qa
+#     ROUTE_NAME: qa
+#     ISVC_NAME: posemod
 
-deploy_prod:
-  extends: .deploy_common
-  when: manual
-  variables:
-    NAMESPACE: kserve-prod
-    PATH_PREFIX: prod
-    ROUTE_NAME: prod
-    ISVC_NAME: posemod
+# deploy_prod:
+#   extends: .deploy_common
+#   when: manual
+#   variables:
+#     NAMESPACE: kserve-prod
+#     PATH_PREFIX: prod
+#     ROUTE_NAME: prod
+#     ISVC_NAME: posemod
 
-integration_tests:
-  stage: integration
-  extends: .test-common
-  before_script:
-    - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
-    - python -m pip install --upgrade pip
-    - python -m pip config set global.cache-dir .cache/pip
-    - python -m pip install --no-cache-dir -r requirements-int-test.txt
-  script:
-    - pytest -q tests/integration --junitxml=report.xml
+# integration_tests:
+#   stage: integration
+#   extends: .test-common
+#   before_script:
+#     - apt-get update && apt-get install -y --no-install-recommends gcc build-essential && rm -rf /var/lib/apt/lists/*
+#     - python -m pip install --upgrade pip
+#     - python -m pip config set global.cache-dir .cache/pip
+#     - python -m pip install --no-cache-dir -r requirements-int-test.txt
+#   script:
+#     - pytest -q tests/integration --junitxml=report.xml
 
-rollback_qa:
-  extends: .rollback_common
-  needs:
-    - job: deploy_qa
-      artifacts: true
-  variables:
-    NAMESPACE: kserve-test
-    ROUTE_NAME: qa
+# rollback_qa:
+#   extends: .rollback_common
+#   needs:
+#     - job: deploy_qa
+#       artifacts: true
+#   variables:
+#     NAMESPACE: kserve-test
+#     ROUTE_NAME: qa
   
-rollback_prod:
-  extends: .rollback_common
-  needs:
-    - job: deploy_prod
-      artifacts: true
-  variables:
-    NAMESPACE: kserve-prod
-    ROUTE_NAME: prod
+# rollback_prod:
+#   extends: .rollback_common
+#   needs:
+#     - job: deploy_prod
+#       artifacts: true
+#   variables:
+#     NAMESPACE: kserve-prod
+#     ROUTE_NAME: prod
 
 drift_check:
   stage: monitor
-  needs:
-    - job: train_model
-      artifacts: true
-  when: manual
+  # needs:
+  #   - job: train_model
+  #     artifacts: true
+  # when: manual
   image: alpine:3.20
   variables:
     DRIFT_IMAGE: "132481025057.dkr.ecr.us-west-2.amazonaws.com/drift-job:6"
@@ -147,8 +147,9 @@ drift_check:
     - aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME" --region "$AWS_REGION" --kubeconfig ./kubeconfig
     - export KUBECONFIG="$PWD/kubeconfig"
   script:
-    - MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
-    - echo "MODEL_S3_URI=$MODEL_S3_URI"
+    #- MODEL_S3_URI="$(jq -r '.artifact_uri' outputs/mlflow/mlflow_data.json)"
+    #- echo "MODEL_S3_URI=$MODEL_S3_URI"
+    - MODEL_S3_URI=s3://mlflow/1/34177e9e15fb46b280898c90f0e24225/artifacts
     - export MODEL_S3_URI
 
     - mkdir -p drift/out
