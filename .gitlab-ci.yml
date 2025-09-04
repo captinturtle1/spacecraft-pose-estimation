@@ -153,13 +153,14 @@ drift_check:
 
     - mkdir -p drift/out
     - envsubst < monitoring/drift_check.yaml > drift/out/drift-job.yaml
-    - kubectl apply -f drift/out/drift-job.yaml
+    - kubectl create -f drift/out/drift-job.yaml 
 
-    - JOB_NAME=$(kubectl -n mlops get jobs --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].0.metadata.name}')
+    - JOB_NAME=$(kubectl -n mlops get jobs -l app=drift-check --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].0.metadata.name}')
+
+    - kubectl -n mlops wait --for=condition=complete job/"$JOB_NAME" --timeout=600s
     - POD=$(kubectl -n mlops get pods -l job-name="$JOB_NAME" -o jsonpath='{.items[0].metadata.name}')
 
-    - kubectl -n mlops wait --for=condition=Ready pod/"$POD" --timeout=120s || true
-    - kubectl -n mlops logs -f "$POD" || kubectl -n mlops logs "$POD" || true
+    - kubectl -n mlops logs "$POD" || true
 
     - STATUS=$(kubectl -n mlops get job "$JOB_NAME" -o jsonpath='{.status.succeeded}')
     - if [ "$STATUS" != "1" ]; then echo "Drift job did not succeed"; kubectl -n mlops describe job "$JOB_NAME"; exit 1; fi

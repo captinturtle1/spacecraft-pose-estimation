@@ -3,9 +3,14 @@ kind: Job
 metadata:
   generateName: drift-now-prod-
   namespace: mlops
+  labels:
+    app: drift-check
 spec:
   backoffLimit: 0
   template:
+    metadata:
+      labels:
+        app: drift-check
     spec:
       restartPolicy: Never
       containers:
@@ -28,15 +33,12 @@ spec:
           value: "${DRIFT_PREFIX}"
         - name: HOURS_BACK
           value: "${HOURS_BACK}"
-
         - name: MLFLOW_TRACKING_URI
           value: "${MLFLOW_TRACKING_URI}"
         - name: MODEL_NAME
           value: "${MODEL_NAME}"
-
         - name: BASELINE_S3_URI
           value: "${MODEL_S3_URI}/artifacts/drift_baseline/baseline.parquet"
-
         - name: MLFLOW_S3_ENDPOINT_URL
           value: "https://${MINIO_ENDPOINT}"
         - name: MLFLOW_S3_IGNORE_TLS
